@@ -242,15 +242,15 @@
             </button>
             @elseif($canSignDeptHead)
             <button type="button" 
-                    @click="if (isDivHeadViewer && isCurrentGradeOverQuota) { triggerQuotaToast(); return false; } openSignModal('dept_head', '{{ $subFormVariant === 'dept_and_div' ? 'Department Head' : ($subFormVariant === 'karyawan_gol4' ? 'Department Head' : ($isGol4Up ? 'Division Head (Penilai Final)' : 'Department Head (Penilai Final)')) }}')" 
+                    @click="if (isDivHeadViewer && isCurrentGradeOverQuota) { triggerQuotaToast(); return false; } openSignModal('dept_head', '{{ in_array($subFormVariant, ['dept_and_div', 'karyawan_gol4', 'section_head'], true) ? 'Department Head' : ($isGol4Up ? 'Division Head (Penilai Final)' : 'Department Head (Penilai Final)') }}')" 
                     :disabled="isDivHeadViewer && isCurrentGradeOverQuota"
                     :class="isDivHeadViewer && isCurrentGradeOverQuota 
                         ? 'opacity-40 cursor-not-allowed bg-slate-500 hover:bg-slate-500 shadow-none' 
                         : 'bg-[#92302e] hover:bg-[#7e2524] shadow-md shadow-red-200'"
                     class="min-btn inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold text-white transition-all whitespace-nowrap flex-shrink-0"
-                    :title="isDivHeadViewer && isCurrentGradeOverQuota ? 'Finalisasi Terkunci: Kuota Rank ' + dockingGrade + ' Penuh' : (($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'dept_and_div') ? 'Kirim ke Division Head' : 'Finalisasi Dokumen Penilaian')">
-                <span x-text="isDivHeadViewer && isCurrentGradeOverQuota ? '⛔' : '{{ ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'dept_and_div') ? '✍' : '✓' }}'"></span>
-                <span>{{ ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'dept_and_div') ? 'Kirim' : 'Finalisasi' }}</span>
+                    :title="isDivHeadViewer && isCurrentGradeOverQuota ? 'Finalisasi Terkunci: Kuota Rank ' + dockingGrade + ' Penuh' : '{{ in_array($subFormVariant, ['karyawan_gol4', 'dept_and_div', 'section_head'], true) ? 'Kirim ke Division Head' : 'Finalisasi Dokumen Penilaian' }}'">
+                <span x-text="isDivHeadViewer && isCurrentGradeOverQuota ? '⛔' : '{{ in_array($subFormVariant, ['karyawan_gol4', 'dept_and_div', 'section_head'], true) ? '✍' : '✓' }}'"></span>
+                <span>{{ in_array($subFormVariant, ['karyawan_gol4', 'dept_and_div', 'section_head'], true) ? 'Kirim' : 'Finalisasi' }}</span>
             </button>
             @elseif($canSignDivHead)
             <button type="button" 
@@ -3534,11 +3534,16 @@ function penilaianApp() {
         },
 
         copyDeptHeadScores() {
-            if (!this.scoresDeptHead || Object.keys(this.scoresDeptHead).length === 0) {
+            let sourceScores = (this.scoresDeptHead && Object.keys(this.scoresDeptHead).length > 0)
+                ? this.scoresDeptHead
+                : ((this.subFormVariant === 'dept_head' && this.scoresForeman && Object.keys(this.scoresForeman).length > 0)
+                    ? this.scoresForeman
+                    : null);
+            if (!sourceScores) {
                 alert('Belum ada nilai yang diinput oleh Department Head pada formulir ini.');
                 return;
             }
-            this.scoresDivHead = Object.assign({}, this.scoresDeptHead);
+            this.scoresDivHead = Object.assign({}, sourceScores);
             let updatedDesc = Object.assign({}, this.kriteriaDescriptions);
             for (let aCode in this.scoresDivHead) {
                 let score = this.scoresDivHead[aCode];

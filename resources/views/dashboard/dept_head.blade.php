@@ -626,7 +626,7 @@
                             @php
                                 $isSubDone = $user->isSecretary()
                                     ? (in_array($sub['status'], ['menunggu_div_head', 'selesai']) || !empty($sub['is_evaluated']))
-                                    : (!empty($sub['is_evaluated']) || in_array($sub['status'], ['menunggu_dept_head', 'menunggu_div_head', 'selesai']));
+                                    : (!empty($sub['is_evaluated']) || (empty($sub['is_self']) && in_array($sub['status'], ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])));
                             @endphp
                             @if($isSubDone)
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold bg-[#fbe8e8] text-[#92302e] border border-[#92302e]/20">

@@ -1468,9 +1468,9 @@ class GoogleSyncService
         ];
 
         $lastError = null;
-        for ($attempt = 1; $attempt <= 2; $attempt++) {
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
             try {
-                $response = Http::timeout(8)->withoutVerifying()->post($appscriptUrl, $payload);
+                $response = Http::timeout(20)->withoutVerifying()->post($appscriptUrl, $payload);
                 if ($response->successful()) {
                     $body = $response->json();
                     if (isset($body['status']) && $body['status'] === 'success') {
@@ -1478,6 +1478,12 @@ class GoogleSyncService
                             ['key' => 'terakhir_push_google'],
                             ['value' => date('d F Y, H:i') . ' WIB']
                         );
+                        // Remove from pending retry queue if present
+                        $pending = Cache::get('pending_google_sync_docs', []);
+                        if (isset($pending[$dokumenId])) {
+                            unset($pending[$dokumenId]);
+                            Cache::put('pending_google_sync_docs', $pending, 86400);
+                        }
                         return ['success' => true, 'data' => $body];
                     }
                     if (isset($body['status']) && $body['status'] === 'unknown_action') {
@@ -1489,11 +1495,15 @@ class GoogleSyncService
             } catch (\Throwable $e) {
                 $lastError = $e->getMessage();
             }
-            if ($attempt < 2) {
-                usleep(300000);
+            if ($attempt < 3) {
+                usleep($attempt * 400000);
             }
         }
-        Log::warning("syncDocumentBundle failed after retry for doc {$dokumenId}: " . ($lastError ?? 'unknown'));
+        // Record failed sync for automatic retry on next request
+        $pending = Cache::get('pending_google_sync_docs', []);
+        $pending[$dokumenId] = now()->toDateTimeString();
+        Cache::put('pending_google_sync_docs', $pending, 86400);
+        Log::error("syncDocumentBundle failed after 3 attempts for doc {$dokumenId}: " . ($lastError ?? 'unknown'));
         return ['success' => false, 'error' => $lastError ?? 'unknown'];
     }
 
@@ -2771,6 +2781,18 @@ class GoogleSyncService
      */
     public static function syncOperationalIfStale(): void
     {
+        // First retry any failed document bundle syncs before pulling from Google
+        $pending = Cache::get('pending_google_sync_docs', []);
+        if (!empty($pending) && is_array($pending)) {
+            foreach (array_keys($pending) as $pendingDocId) {
+                try {
+                    self::syncDocumentBundle((int)$pendingDocId, true);
+                } catch (\Throwable $e) {
+                    Log::warning("Retry pending sync for doc {$pendingDocId} failed: " . $e->getMessage());
+                }
+            }
+        }
+
         if (Cache::has('google_local_write_pending') || Cache::has('last_google_operational_sync')) {
             return;
         }

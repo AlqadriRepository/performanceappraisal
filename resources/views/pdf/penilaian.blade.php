@@ -397,8 +397,9 @@
                 @else
                 <td rowspan="2" style="border-bottom: 1px solid #000000; border-right: 1px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4') {
-                            $shPdfImg = $ttdByLevel['dept_head']['ttd_base64'] ?? $ttdByLevel['dept_head']['ttd_image'] ?? null;
+                        if ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head') {
+                            $shPdfImg = $ttdByLevel['dept_head']['ttd_base64'] ?? $ttdByLevel['dept_head']['ttd_image']
+                                ?? ($subFormVariant === 'section_head' ? ($ttdByLevel['section_head']['ttd_base64'] ?? $ttdByLevel['section_head']['ttd_image'] ?? null) : null);
                             $col7PdfAlt = 'Department Head';
                         } else {
                             $shPdfImg = $ttdByLevel['section_head']['ttd_base64'] ?? $ttdByLevel['section_head']['ttd_image'] ?? null;
@@ -430,7 +431,7 @@
                 @else
                 <td rowspan="2" style="border-right: none; border-bottom: 1px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4') {
+                        if (in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true)) {
                             $dhPdfImg = $ttdByLevel['div_head']['ttd_base64'] ?? $ttdByLevel['div_head']['ttd_image'] ?? null;
                             $col8PdfAlt = 'Division Head';
                         } else {
@@ -580,8 +581,8 @@
                 @else
                 <td rowspan="2" style="border-bottom: 1.5px solid #000000; border-right: 1px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4') {
-                            $rawSignSh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
+                        if ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head') {
+                            $rawSignSh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? ($ttdByLevel['section_head']['signer_name'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '')));
                             $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : $dhNama;
                         } else {
                             $rawSignSh = $ttdByLevel['section_head']['signer_name'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '');
@@ -621,7 +622,7 @@
                 @else
                 <td rowspan="2" style="border-right: none; border-bottom: 1.5px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4') {
+                        if (in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true)) {
                             $rawSignDh = $ttdByLevel['div_head']['signer_name'] ?? ($ttdByLevel['div_head']['user']['nama'] ?? '');
                             $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : $divHeadNama;
                         } else {
@@ -797,10 +798,10 @@
                                     {{ $formatScoreCell($scoresByLevel['foreman'][$aspectCode] ?? null) }}
                                 </td>
                                 <td class="text-center font-mono font-bold" style="font-size: 7pt; padding: 1px;">
-                                    {{ $formatScoreCell($scoresByLevel['section_head'][$aspectCode] ?? null) }}
+                                    {{ $formatScoreCell($scoresByLevel['dept_head'][$aspectCode] ?? ($scoresByLevel['section_head'][$aspectCode] ?? null)) }}
                                 </td>
                                 <td class="text-center font-mono font-bold" style="font-size: 7pt; border-right: none; padding: 1px;">
-                                    {{ $formatScoreCell($scoresByLevel['dept_head'][$aspectCode] ?? null) }}
+                                    {{ $formatScoreCell($scoresByLevel['div_head'][$aspectCode] ?? null) }}
                                 </td>
                                 @else
                                 <td class="text-center font-mono font-bold" style="font-size: 7pt; padding: 1px;">
@@ -841,9 +842,10 @@
                                 <td class="bg-blocked-gray" style="background-color: #bfbfbf !important;"></td>
                                 <td class="font-mono" style="border-right: none;">{{ $formatTotalCell($calcDhOrDiv['groups'][$groupKey]['total_sum'] ?? null) }}</td>
                                 @elseif($isGol4Up)
+                                @php $calcDhSh = (($calcDeptHead['grand_total'] ?? 0) > 0) ? $calcDeptHead : $calcSectionHead; @endphp
                                 <td class="font-mono">{{ $formatTotalCell($calcForeman['groups'][$groupKey]['total_sum'] ?? null) }}</td>
-                                <td class="font-mono">{{ $formatTotalCell($calcSectionHead['groups'][$groupKey]['total_sum'] ?? null) }}</td>
-                                <td class="font-mono" style="border-right: none;">{{ $formatTotalCell($calcDeptHead['groups'][$groupKey]['total_sum'] ?? null) }}</td>
+                                <td class="font-mono">{{ $formatTotalCell($calcDhSh['groups'][$groupKey]['total_sum'] ?? null) }}</td>
+                                <td class="font-mono" style="border-right: none;">{{ $formatTotalCell($calcDivHead['groups'][$groupKey]['total_sum'] ?? null) }}</td>
                                 @else
                                 <td class="font-mono">{!! ($isTanpaForemanStd && !$showForemanData) ? '&nbsp;' : $formatTotalCell($calcForeman['groups'][$groupKey]['total_sum'] ?? null) !!}</td>
                                 <td class="font-mono">{{ $formatTotalCell($calcSectionHead['groups'][$groupKey]['total_sum'] ?? null) }}</td>
@@ -895,9 +897,10 @@
                                 <td class="bg-blocked-gray" style="background-color: #bfbfbf !important;"></td>
                                 <td class="font-mono" style="border-right: none;">{{ $formatDecimalCell($calcDhOrDiv['groups'][$groupKey]['average'] ?? null) }}</td>
                                 @elseif($isGol4Up)
+                                @php $calcDhSh = (($calcDeptHead['grand_total'] ?? 0) > 0) ? $calcDeptHead : $calcSectionHead; @endphp
                                 <td class="font-mono">{{ $formatDecimalCell($calcForeman['groups'][$groupKey]['average'] ?? null) }}</td>
-                                <td class="font-mono">{{ $formatDecimalCell($calcSectionHead['groups'][$groupKey]['average'] ?? null) }}</td>
-                                <td class="font-mono" style="border-right: none;">{{ $formatDecimalCell($calcDeptHead['groups'][$groupKey]['average'] ?? null) }}</td>
+                                <td class="font-mono">{{ $formatDecimalCell($calcDhSh['groups'][$groupKey]['average'] ?? null) }}</td>
+                                <td class="font-mono" style="border-right: none;">{{ $formatDecimalCell($calcDivHead['groups'][$groupKey]['average'] ?? null) }}</td>
                                 @else
                                 <td class="font-mono">{!! ($isTanpaForemanStd && !$showForemanData) ? '&nbsp;' : $formatDecimalCell($calcForeman['groups'][$groupKey]['average'] ?? null) !!}</td>
                                 <td class="font-mono">{{ $formatDecimalCell($calcSectionHead['groups'][$groupKey]['average'] ?? null) }}</td>
@@ -932,9 +935,10 @@
                                 <td class="bg-blocked-gray" style="background-color: #bfbfbf !important;"></td>
                                 <td class="font-mono" style="background: #f1f5f9; border-right: none;">{{ $formatDecimalCell($calcDhOrDiv['groups'][$groupKey]['weighted_score'] ?? null) }}</td>
                                 @elseif($isGol4Up)
+                                @php $calcDhSh = (($calcDeptHead['grand_total'] ?? 0) > 0) ? $calcDeptHead : $calcSectionHead; @endphp
                                 <td class="font-mono" style="background: #f1f5f9;">{{ $formatDecimalCell($calcForeman['groups'][$groupKey]['weighted_score'] ?? null) }}</td>
-                                <td class="font-mono" style="background: #f1f5f9;">{{ $formatDecimalCell($calcSectionHead['groups'][$groupKey]['weighted_score'] ?? null) }}</td>
-                                <td class="font-mono" style="background: #f1f5f9; border-right: none;">{{ $formatDecimalCell($calcDeptHead['groups'][$groupKey]['weighted_score'] ?? null) }}</td>
+                                <td class="font-mono" style="background: #f1f5f9;">{{ $formatDecimalCell($calcDhSh['groups'][$groupKey]['weighted_score'] ?? null) }}</td>
+                                <td class="font-mono" style="background: #f1f5f9; border-right: none;">{{ $formatDecimalCell($calcDivHead['groups'][$groupKey]['weighted_score'] ?? null) }}</td>
                                 @else
                                 <td class="font-mono" style="background: #f1f5f9;">{!! ($isTanpaForemanStd && !$showForemanData) ? '&nbsp;' : $formatDecimalCell($calcForeman['groups'][$groupKey]['weighted_score'] ?? null) !!}</td>
                                 <td class="font-mono" style="background: #f1f5f9;">{{ $formatDecimalCell($calcSectionHead['groups'][$groupKey]['weighted_score'] ?? null) }}</td>

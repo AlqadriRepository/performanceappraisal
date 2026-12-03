@@ -1767,13 +1767,11 @@ class PenilaianController extends Controller
             'menunggu_foreman', 'draft' => 'foreman',
             'menunggu_section_head' => ($isGol4Up && !$isKaryawan07006) ? 'foreman' : 'section_head',
             'menunggu_dept_head' => match (true) {
-                $isKaryawan07006 || $isDirectDeptDiv || !$isGol4Up => 'dept_head',
                 in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY'], true) => 'foreman',
-                default => 'section_head',
+                default => 'dept_head',
             },
             'menunggu_div_head' => match (true) {
                 $kodeForm === '07-006-DIV' => 'dept_head',
-                $isGol4Up && !$isKaryawan07006 && !in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY', '07-006-DIRECT'], true) => 'dept_head',
                 default => 'div_head',
             },
             default => null,
@@ -4531,8 +4529,14 @@ class PenilaianController extends Controller
 
         return DB::table('tanda_tangan')
             ->where('dokumen_id', $dokumenId)
-            ->whereNotNull('ttd_image')
-            ->where('ttd_image', '!=', '')
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('ttd_image')->where('ttd_image', '!=', '');
+                })->orWhere(function ($sub) {
+                    $sub->whereNotNull('tgl_ttd')->where('tgl_ttd', '!=', '')
+                        ->whereNotNull('nrp')->where('nrp', '!=', '');
+                });
+            })
             ->pluck('level')
             ->toArray();
     }
@@ -4650,7 +4654,7 @@ class PenilaianController extends Controller
                         return false;
                     }
                 } elseif ($isGol4Up) {
-                    if (in_array('section_head', $signedLevels)) {
+                    if (in_array('dept_head', $signedLevels)) {
                         return false;
                     }
                 } else {
@@ -4668,7 +4672,7 @@ class PenilaianController extends Controller
                         return false;
                     }
                 } else {
-                    if (in_array('dept_head', $signedLevels) && $status === 'selesai') {
+                    if (in_array('div_head', $signedLevels) && $status === 'selesai') {
                         return false;
                     }
                 }
@@ -4771,7 +4775,7 @@ class PenilaianController extends Controller
             if ($status !== 'revisi' && !empty($dokumen['id'])) {
                 $signedLevels = $signedLevels ?? $this->getValidSignedLevels($dokumen['id']);
                 $prevDeptLevel = match ($kodeForm) {
-                    '07-006-SH' => 'section_head',
+                    '07-006-SH' => 'dept_head',
                     '07-006-DH', '07-006-SECRETARY' => 'foreman',
                     default => 'dept_head',
                 };
@@ -4950,7 +4954,7 @@ class PenilaianController extends Controller
             } elseif ($isDirectDeptDiv) {
                 $level = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) ? 'div_head' : 'dept_head';
             } else {
-                $isGol4Up = in_array($dokumen['kode_form'] ?? '', ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']);
+                $isGol4Up = self::isForm07006($dokumen['kode_form'] ?? '');
                 $isKaryawan07006 = ($dokumen['kode_form'] ?? '') === '07-006-KARYAWAN';
                 if ($isKaryawan07006) {
                     $level = match(true) {
@@ -4963,9 +4967,9 @@ class PenilaianController extends Controller
                     if ($user->nrp === $dokumen['nrp']) {
                         $level = ($dokumen['kode_form'] === '07-006-DIV') ? 'dept_head' : 'foreman';
                     } elseif ($user->isDepartmentHead()) {
-                        $level = 'section_head';
-                    } elseif ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) {
                         $level = 'dept_head';
+                    } elseif ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) {
+                        $level = 'div_head';
                     } else {
                         $level = 'foreman';
                     }
@@ -4974,7 +4978,7 @@ class PenilaianController extends Controller
                         $user->isForeman() => 'foreman',
                         $user->isSectionHead() => 'section_head',
                         $user->isDepartmentHead() => 'dept_head',
-                        $user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head']) => 'dept_head',
+                        $user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head']) => 'div_head',
                         default => 'dept_head'
                     };
                 }
@@ -5015,10 +5019,20 @@ class PenilaianController extends Controller
             ]);
         });
 
+        // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect draft changes
+        $this->repository->clearCache('dokumen');
+        $this->repository->clearCache('nilai');
+        $this->repository->clearCache('indikator');
+        Cache::forget("sheet_all_dokumen");
+        Cache::forget("sheet_all_nilai");
+        Cache::forget("sheet_all_indikator");
+
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
             GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("saveDraft sync failed for doc {$id}: " . $e->getMessage());
+        }
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
@@ -5104,6 +5118,26 @@ class PenilaianController extends Controller
                 $subFormVariant = 'karyawan_gol4';
             } else {
                 $subFormVariant = 'section_head';
+            }
+        }
+
+        // Enforce stage-accurate level based on evaluated employee's position ($subFormVariant) & document status
+        if (!$user->isAdmin() && !$user->isSuperadmin()) {
+            $docStatusForLevel = $dokumen['status'] ?? 'draft';
+            if ($subFormVariant === 'section_head') {
+                $level = match ($docStatusForLevel) {
+                    'menunggu_dept_head' => 'dept_head',
+                    'menunggu_div_head' => 'div_head',
+                    default => 'foreman',
+                };
+            } elseif ($subFormVariant === 'dept_head') {
+                $level = ($docStatusForLevel === 'menunggu_div_head') ? 'div_head' : 'foreman';
+            } elseif ($subFormVariant === 'karyawan_gol4') {
+                $level = match ($docStatusForLevel) {
+                    'menunggu_dept_head' => 'dept_head',
+                    'menunggu_div_head' => 'div_head',
+                    default => 'section_head',
+                };
             }
         }
 
@@ -5336,9 +5370,7 @@ class PenilaianController extends Controller
                     )
                 ),
                 'dept_head' => (
-                    $subFormVariant === 'dept_and_div' ? 'menunggu_div_head' : (
-                        $subFormVariant === 'karyawan_gol4' ? 'menunggu_div_head' : 'selesai'
-                    )
+                    in_array($subFormVariant, ['dept_and_div', 'karyawan_gol4', 'section_head'], true) ? 'menunggu_div_head' : 'selesai'
                 ),
                 'div_head' => 'selesai',
                 default => $dokumen['status'],
@@ -5348,11 +5380,11 @@ class PenilaianController extends Controller
             $grand = $calc['grand_total'];
             $grade = $this->calcService->scoreToGrade($grand);
 
-            $gradeOriginalVal = ($signLevel === 'dept_head' && !empty($dokumen['grade_original']) && in_array($dokumen['grade_original'], ['S', 'A', 'B', 'C', 'K']))
+            $gradeOriginalVal = (in_array($signLevel, ['dept_head', 'div_head'], true) && !empty($dokumen['grade_original']) && in_array($dokumen['grade_original'], ['S', 'AS', 'A', 'B+', 'B', 'C', 'K']))
                 ? $dokumen['grade_original']
                 : $grade;
             $dockingFinalVal = $request->input('docking_final') ?: ($signLevel === 'dept_head' ? $grade : ($dokumen['docking_final'] ?? $grade));
-            if (!in_array($dockingFinalVal, ['S', 'A', 'B', 'C', 'K'])) {
+            if (!in_array($dockingFinalVal, ['S', 'AS', 'A', 'B+', 'B', 'C', 'K'])) {
                 $dockingFinalVal = $grade;
             }
 
@@ -5366,7 +5398,10 @@ class PenilaianController extends Controller
 
             // Simpan identitas atasan penandatangan pada dokumen agar selalu tersimpan & sinkron ke spreadsheet
             if ($signLevel === 'foreman') {
-                if ($isGol4Up && empty($karyawanArr['nrp_foreman'])) {
+                if ($subFormVariant === 'dept_head') {
+                    $updateData['nrp_dept_head'] = $user->nrp;
+                    $updateData['nama_dept_head'] = $user->nama;
+                } elseif ($isGol4Up && empty($karyawanArr['nrp_foreman'])) {
                     $updateData['nrp_section_head'] = $user->nrp;
                     $updateData['nama_section_head'] = $user->nama;
                 } else {
@@ -5385,13 +5420,7 @@ class PenilaianController extends Controller
                     $updateData['nama_section_head'] = $user->nama;
                 }
             } elseif ($signLevel === 'dept_head') {
-                if ($subFormVariant === 'dept_and_div') {
-                    $updateData['nrp_dept_head'] = $user->nrp;
-                    $updateData['nama_dept_head'] = $user->nama;
-                } elseif ($subFormVariant === 'karyawan_gol4') {
-                    $updateData['nrp_dept_head'] = $user->nrp;
-                    $updateData['nama_dept_head'] = $user->nama;
-                } elseif ($isGol4Up) {
+                if ($subFormVariant === 'div_head') {
                     $updateData['nrp_div_head'] = $user->nrp;
                     $updateData['nama_div_head'] = $user->nama;
                 } else {
@@ -5422,7 +5451,8 @@ class PenilaianController extends Controller
             $levelTitle = match ($level) {
                 'foreman' => ($isGol4Up && empty($karyawanArr['nrp_foreman']) ? 'Section Head' : 'Foreman'),
                 'section_head' => ($isGol4Up ? 'Department Head' : 'Section Head'),
-                'dept_head' => ($isGol4Up ? 'Division Head (Final)' : 'Department Head (Final)'),
+                'dept_head' => (in_array($subFormVariant, ['dept_and_div', 'karyawan_gol4', 'section_head'], true) ? 'Department Head' : ($isGol4Up ? 'Division Head (Final)' : 'Department Head (Final)')),
+                'div_head' => 'Division Head (Final)',
                 default => 'Penilai',
             };
         });
@@ -5632,10 +5662,20 @@ class PenilaianController extends Controller
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
 
+        // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect draft changes
+        $this->repository->clearCache('dokumen');
+        $this->repository->clearCache('nilai');
+        $this->repository->clearCache('indikator');
+        Cache::forget("sheet_all_dokumen");
+        Cache::forget("sheet_all_nilai");
+        Cache::forget("sheet_all_indikator");
+
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
             GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("saveDraft sync failed for doc {$id}: " . $e->getMessage());
+        }
 
         return redirect(self::getFormUrlForUser($user, $id))
             ->with('warning', "Dokumen berhasil dikembalikan untuk revisi ke {$targetLevel}. Status dokumen kini: " . ucwords(str_replace('_', ' ', $newStatus)) . ".");
@@ -5825,10 +5865,20 @@ class PenilaianController extends Controller
             'created_at' => now()->toDateTimeString(),
         ]);
 
+        // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect draft changes
+        $this->repository->clearCache('dokumen');
+        $this->repository->clearCache('nilai');
+        $this->repository->clearCache('indikator');
+        Cache::forget("sheet_all_dokumen");
+        Cache::forget("sheet_all_nilai");
+        Cache::forget("sheet_all_indikator");
+
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
             GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("saveDraft sync failed for doc {$id}: " . $e->getMessage());
+        }
 
         return redirect(self::getFormUrlForUser($user, $id))
             ->with('success', 'Dokumen penilaian berhasil dibuka kembali! Anda sekarang dapat mengisi dan mengubah penilaian kembali.');
@@ -6388,6 +6438,9 @@ class PenilaianController extends Controller
                 $scoresByLevel['dept_head'] = [];
             }
         }
+        if ($docStatus !== 'selesai') {
+            $scoresByLevel['div_head'] = [];
+        }
 
         if ($user) {
             $visibility = self::resolveScoreVisibility($user, $dokumen, $karyawan);
@@ -6617,6 +6670,7 @@ class PenilaianController extends Controller
             ->setOption('chroot', ['C:/Windows/Fonts', 'C:\\Windows\\Fonts', base_path()])
             ->setOption('fontDir', storage_path('fonts'))
             ->setOption('fontCache', storage_path('fonts'))
+            ->setOption('tempDir', storage_path('app/temp'))
             ->setOption('defaultFont', $isGol4Up ? 'arialuni' : 'DejaVu Sans')
             ->setOption('isHtml5ParserEnabled', true)
             ->setOption('isFontSubsettingEnabled', $isGol4Up);
@@ -7650,7 +7704,11 @@ class PenilaianController extends Controller
 
             $this->repository->update('dokumen', 'id', $docId, [
                 'docking_final' => $grade,
+                'updated_at' => now()->toDateTimeString(),
             ]);
+            try {
+                GoogleSyncService::syncDocumentBundleAsync((int)$docId, true);
+            } catch (\Throwable $e) {}
             $savedCount++;
         }
 
@@ -8119,7 +8177,11 @@ class PenilaianController extends Controller
             }
 
             if (!empty($updatePayload)) {
+                $updatePayload['updated_at'] = now()->toDateTimeString();
                 $this->repository->update('dokumen', 'id', $docId, $updatePayload);
+                try {
+                    GoogleSyncService::syncDocumentBundleAsync((int)$docId, true);
+                } catch (\Throwable $e) {}
                 $savedCount++;
             }
         }
@@ -10467,17 +10529,13 @@ class PenilaianController extends Controller
             } elseif ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
                 $pkFinal = $pkDiv;
             } elseif ($user->isDepartmentHead() || in_array(strtolower($user->role ?? ''), ['dept_head', 'department_head'])) {
-                $pkFinal = $pkDept;
+                $pkFinal = ($status === 'selesai') ? ($pkDiv !== '-' ? $pkDiv : $pkDept) : '-';
             } elseif ($isDivHeadSelf && ($status === 'selesai' || $pkDiv !== '-')) {
                 $pkFinal = $pkDiv;
             } elseif ($status === 'selesai') {
                 $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
                     ? $doc['docking_final']
                     : ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : (!empty($doc['grade_original']) ? $doc['grade_original'] : '-')));
-            } elseif ($pkDept !== '-') {
-                $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
-                    ? $doc['docking_final']
-                    : $pkDept;
             }
 
             // PK Original (dipertahankan untuk backward compatibility)
