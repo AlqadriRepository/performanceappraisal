@@ -2851,8 +2851,9 @@ class GoogleSyncService
 
                 // 1. Sync dokumen (workflow statuses & scores) - only when active employees exist
                 $activeKaryawanNrps = DB::table('karyawan')->pluck('nrp')->map(fn($n) => trim((string)$n))->filter()->toArray();
+                $locallyNewerDocIds = [];
                 if (!empty($activeKaryawanNrps) && !empty($data['dokumen']) && is_array($data['dokumen'])) {
-                    DB::transaction(function () use ($data, $activeKaryawanNrps) {
+                    DB::transaction(function () use ($data, $activeKaryawanNrps, &$locallyNewerDocIds) {
                         $sheetDocIds = [];
                         foreach ($data['dokumen'] as $d) {
                             $id = (int)($d['id'] ?? 0);
@@ -2924,6 +2925,7 @@ class GoogleSyncService
                             $localTs = ($existingLocalDoc && !empty($existingLocalDoc->updated_at)) ? strtotime((string)$existingLocalDoc->updated_at) : 0;
                             $sheetTs = !empty($payload['updated_at']) ? strtotime((string)$payload['updated_at']) : 0;
                             if ($existingLocalDoc && $localTs > 0 && $sheetTs > 0 && $localTs > ($sheetTs + 2)) {
+                                $locallyNewerDocIds[$id] = true;
                                 continue;
                             }
 
@@ -2962,13 +2964,25 @@ class GoogleSyncService
 
                 // 2. Sync nilai (scores)
                 if (!empty($data['nilai']) && is_array($data['nilai'])) {
-                    DB::transaction(function () use ($data) {
+                    DB::transaction(function () use ($data, $locallyNewerDocIds) {
                         foreach ($data['nilai'] as $n) {
                             $docId = (int)($n['dokumen_id'] ?? 0);
                             $lvl = strtolower(trim((string)($n['level'] ?? '')));
                             $aspek = trim((string)($n['aspek_kode'] ?? ''));
                             $skor = (float)($n['skor'] ?? 0);
                             if (!$docId || $lvl === '' || $aspek === '' || $skor <= 0) continue;
+                            if (isset($locallyNewerDocIds[$docId])) continue;
+
+                            $existingNilai = DB::table('nilai')
+                                ->where('dokumen_id', $docId)
+                                ->where('level', $lvl)
+                                ->where('aspek_kode', $aspek)
+                                ->first();
+                            $localNilaiTs = ($existingNilai && !empty($existingNilai->updated_at)) ? strtotime((string)$existingNilai->updated_at) : 0;
+                            $sheetNilaiTs = !empty($n['updated_at']) ? strtotime((string)$n['updated_at']) : 0;
+                            if ($existingNilai && $localNilaiTs > 0 && $sheetNilaiTs > 0 && $localNilaiTs > ($sheetNilaiTs + 2)) {
+                                continue;
+                            }
 
                             DB::table('nilai')->updateOrInsert(
                                 [
@@ -3013,13 +3027,14 @@ class GoogleSyncService
 
                 // 4. Sync tanda_tangan (digital signatures from Google Sheets)
                 if (array_key_exists('tanda_tangan', $data) && is_array($data['tanda_tangan'])) {
-                    DB::transaction(function () use ($data) {
+                    DB::transaction(function () use ($data, $locallyNewerDocIds) {
                         $sheetTtdKeys = [];
                         foreach ($data['tanda_tangan'] as $t) {
                             $docId = (int)($t['dokumen_id'] ?? 0);
                             $lvl = isset($t['level']) ? trim((string)$t['level']) : null;
                             if (!$docId || !$lvl) continue;
                             $sheetTtdKeys[$docId . '|' . $lvl] = true;
+                            if (isset($locallyNewerDocIds[$docId])) continue;
 
                             $signNrp = !empty($t['nrp']) ? trim((string)$t['nrp']) : null;
                             $signNama = !empty($t['nama']) ? trim((string)$t['nama']) : null;
@@ -3064,6 +3079,9 @@ class GoogleSyncService
                             $localTtds = DB::table('tanda_tangan')->select('id', 'dokumen_id', 'level')->get();
                             $toDeleteIds = [];
                             foreach ($localTtds as $lt) {
+                                if (isset($locallyNewerDocIds[(int)$lt->dokumen_id])) {
+                                    continue;
+                                }
                                 $k = ((int)$lt->dokumen_id) . '|' . trim((string)$lt->level);
                                 if (!isset($sheetTtdKeys[$k])) {
                                     $toDeleteIds[] = $lt->id;

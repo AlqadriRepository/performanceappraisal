@@ -1041,7 +1041,21 @@ class DashboardController extends Controller
                 }
 
                 // Department Head own evaluation & Division Head forwarding counts for stat cards
-                $dhSlot = $isSelf ? 'foreman' : (($kodeFormDoc === '07-006-SH') ? 'section_head' : 'dept_head');
+                $dhSlot = $isSelf
+                    ? 'foreman'
+                    : (($docId && !empty($nilaiGrouped[$docId]['dept_head']))
+                        ? 'dept_head'
+                        : (($kodeFormDoc === '07-006-SH') ? 'section_head' : 'dept_head'));
+                $dhScores = ($docId && isset($nilaiGrouped[$docId][$dhSlot])) ? $nilaiGrouped[$docId][$dhSlot] : [];
+                $calcDh = !empty($dhScores) ? $this->calcService->calculate($kodeFormDoc, $dhScores) : ['grand_total' => 0.00];
+                $dhScore = (float)($calcDh['grand_total'] ?? 0);
+                $dhGrade = ($dhScore > 0) ? $this->calcService->scoreToGrade($dhScore) : '-';
+
+                $divScoresDh = ($docId && isset($nilaiGrouped[$docId]['div_head'])) ? $nilaiGrouped[$docId]['div_head'] : [];
+                $calcDivDh = !empty($divScoresDh) ? $this->calcService->calculate($kodeFormDoc, $divScoresDh) : ['grand_total' => 0.00];
+                $divScoreDh = (float)($calcDivDh['grand_total'] ?? 0);
+                $divGradeDh = ($divScoreDh > 0) ? $this->calcService->scoreToGrade($divScoreDh) : '-';
+
                 $hasDhDraftScore = $docId && !empty($nilaiGrouped[$docId][$dhSlot]);
                 $hasDhOwnSign = $docId && !empty($ttdGrouped[$docId][$dhSlot]);
                 $hasDivScoreOrSign = $docId && (!empty($nilaiGrouped[$docId]['div_head']) || !empty($ttdGrouped[$docId]['div_head']));
@@ -1064,8 +1078,14 @@ class DashboardController extends Controller
                     }
                 }
 
-                // Final grade
-                $finalGrade = $doc['docking_final'] ?? $doc['grade_original'] ?? ($secGrade !== '-' ? $secGrade : ($foremanGrade !== '-' ? $foremanGrade : '-'));
+                // Final grade: prioritize Division Head / Docking Final (when selesai), then Dept Head, then Section Head / Foreman
+                $cleanDocking = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') ? $doc['docking_final'] : null;
+                $cleanGradeOrig = (!empty($doc['grade_original']) && $doc['grade_original'] !== '-') ? $doc['grade_original'] : null;
+                $finalGrade = ($status === 'selesai' ? ($cleanDocking ?? ($divGradeDh !== '-' ? $divGradeDh : null)) : null)
+                    ?? ($dhGrade !== '-' ? $dhGrade : null)
+                    ?? $cleanDocking
+                    ?? $cleanGradeOrig
+                    ?? ($secGrade !== '-' ? $secGrade : ($foremanGrade !== '-' ? $foremanGrade : '-'));
                 if (!$isQuotaExempt && $finalGrade !== '-' && isset($deptFinalGradeCounts[$finalGrade])) {
                     $deptFinalGradeCounts[$finalGrade]++;
                 }
@@ -1219,8 +1239,16 @@ class DashboardController extends Controller
                     ? in_array($status, ['menunggu_div_head', 'selesai'])
                     : ($isEvaluatedBySection || $isEvaluatedByForeman || in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']));
 
-                $rowGrade = ($secGrade !== '-') ? $secGrade : (($foremanGrade !== '-') ? $foremanGrade : ($doc['docking_final'] ?? $doc['grade_original'] ?? '-'));
-                $rowScore = ($sScore > 0) ? number_format((float)$sScore, 2) : (($fScore > 0) ? number_format((float)$fScore, 2) : '-');
+                $rowGrade = ($status === 'selesai' && $divGradeDh !== '-')
+                    ? ($cleanDocking ?? $divGradeDh)
+                    : (($dhGrade !== '-')
+                        ? $dhGrade
+                        : (($secGrade !== '-') ? $secGrade : (($foremanGrade !== '-') ? $foremanGrade : ($cleanDocking ?? $cleanGradeOrig ?? '-'))));
+                $rowScore = ($status === 'selesai' && $divScoreDh > 0)
+                    ? number_format($divScoreDh, 2)
+                    : (($dhScore > 0)
+                        ? number_format($dhScore, 2)
+                        : (($sScore > 0) ? number_format((float)$sScore, 2) : (($fScore > 0) ? number_format((float)$fScore, 2) : '-')));
 
                 $deptSubordinateRows[] = [
                     'nrp' => $nrp,
@@ -1766,7 +1794,9 @@ class DashboardController extends Controller
                 }
                 $deptGrade = '-';
                 if ($isEvaluatedByDept && $dScore > 0) {
-                    $deptGrade = $doc['docking_final'] ?? $this->calcService->scoreToGrade($dScore);
+                    $deptGrade = ($calcDept['grand_total'] > 0)
+                        ? $this->calcService->scoreToGrade((float)$calcDept['grand_total'])
+                        : ($doc['docking_final'] ?? $this->calcService->scoreToGrade($dScore));
                     if (!$isSubQuotaExempt && $deptGrade !== '-' && isset($divDeptGradeCounts[$deptGrade])) {
                         $divDeptGradeCounts[$deptGrade]++;
                     }
@@ -1775,10 +1805,13 @@ class DashboardController extends Controller
                 }
 
                 // 3. Division Head Evaluation
+                $divScores = ($docId && isset($nilaiGrouped[$docId]['div_head'])) ? $nilaiGrouped[$docId]['div_head'] : [];
+                $calcDiv = !empty($divScores) ? $this->calcService->calculate($subKodeForm, $divScores) : ['grand_total' => 0.00];
+                $divScoreVal = ($calcDiv['grand_total'] ?? 0) > 0 ? (float)$calcDiv['grand_total'] : (float)($doc['total_nilai'] ?? 0);
                 $isFinalizedByDiv = ($status === 'selesai');
                 $finalGrade = '-';
-                if ($isFinalizedByDiv && (float)($doc['total_nilai'] ?? 0) > 0) {
-                    $finalGrade = $doc['docking_final'] ?? $this->calcService->scoreToGrade((float)$doc['total_nilai']);
+                if ($isFinalizedByDiv && $divScoreVal > 0) {
+                    $finalGrade = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') ? $doc['docking_final'] : $this->calcService->scoreToGrade($divScoreVal);
                     if (!$isSubQuotaExempt && $finalGrade !== '-' && isset($divFinalGradeCounts[$finalGrade])) {
                         $divFinalGradeCounts[$finalGrade]++;
                         $subKj = ExcelKaryawanReader::normalizeQuotaKj($k['kj'] ?? 'KJ 2');
@@ -1838,7 +1871,9 @@ class DashboardController extends Controller
                 }
 
                 $rowScore = '-';
-                if ($dScore > 0 && $isEvaluatedByDept) {
+                if ($isFinalizedByDiv && $divScoreVal > 0) {
+                    $rowScore = number_format((float)$divScoreVal, 2);
+                } elseif ($dScore > 0 && $isEvaluatedByDept) {
                     $rowScore = number_format((float)$dScore, 2);
                 } elseif ($sScore > 0 && $isEvaluatedBySec) {
                     $rowScore = number_format((float)$sScore, 2);

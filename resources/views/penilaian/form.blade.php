@@ -988,13 +988,16 @@
                         @php
                             if ($subFormVariant === 'karyawan_gol4') {
                                 $shImg = $ttdByLevel['dept_head']['ttd_base64'] ?? $ttdByLevel['dept_head']['ttd_image'] ?? null;
+                            } elseif ($subFormVariant === 'section_head') {
+                                $shImg = $ttdByLevel['dept_head']['ttd_base64'] ?? $ttdByLevel['dept_head']['ttd_image']
+                                    ?? $ttdByLevel['section_head']['ttd_base64'] ?? $ttdByLevel['section_head']['ttd_image'] ?? null;
                             } else {
                                 $shImg = $ttdByLevel['section_head']['ttd_base64'] ?? $ttdByLevel['section_head']['ttd_image'] ?? null;
                             }
                         @endphp
                         @if(!empty($shImg))
                             <div class="p-0.5 flex items-center justify-center w-full h-full">
-                                <img src="{{ $shImg }}" alt="Barcode TTD {{ $subFormVariant === 'karyawan_gol4' ? 'Department Head' : ($isGol4Up ? 'Atasan Langsung' : 'Section Head') }}" class="w-full h-full max-h-[82px] max-w-[82px] object-contain mx-auto p-1">
+                                <img src="{{ $shImg }}" alt="Barcode TTD {{ in_array($subFormVariant, ['karyawan_gol4', 'section_head'], true) ? 'Department Head' : ($isGol4Up ? 'Atasan Langsung' : 'Section Head') }}" class="w-full h-full max-h-[82px] max-w-[82px] object-contain mx-auto p-1">
                             </div>
                         @else
                             <span class="text-[11px] text-slate-300 italic font-medium">Belum TTD</span>
@@ -1025,7 +1028,7 @@
                 <td rowspan="2" class="p-1 border-b border-slate-900 align-middle text-center bg-white">
                     <div class="flex items-center justify-center h-full min-h-[46px]">
                         @php
-                            if (in_array($subFormVariant, ['karyawan_gol4', 'dept_head'], true)) {
+                            if (in_array($subFormVariant, ['karyawan_gol4', 'dept_head', 'section_head'], true)) {
                                 $dhImg = $ttdByLevel['div_head']['ttd_base64'] ?? $ttdByLevel['div_head']['ttd_image'] ?? null;
                             } else {
                                 $dhImg = $ttdByLevel['dept_head']['ttd_base64'] ?? $ttdByLevel['dept_head']['ttd_image'] ?? null;
@@ -1033,7 +1036,7 @@
                         @endphp
                         @if(!empty($dhImg))
                             <div class="p-0.5 flex items-center justify-center w-full h-full">
-                                <img src="{{ $dhImg }}" alt="Barcode TTD {{ in_array($subFormVariant, ['karyawan_gol4', 'dept_head'], true) ? 'Division Head' : ($isGol4Up ? 'Penilai Final' : 'Dept Head') }}" class="w-full h-full max-h-[82px] max-w-[82px] object-contain mx-auto p-1">
+                                <img src="{{ $dhImg }}" alt="Barcode TTD {{ in_array($subFormVariant, ['karyawan_gol4', 'dept_head', 'section_head'], true) ? 'Division Head' : ($isGol4Up ? 'Penilai Final' : 'Dept Head') }}" class="w-full h-full max-h-[82px] max-w-[82px] object-contain mx-auto p-1">
                             </div>
                         @else
                             <span class="text-[11px] text-slate-300 italic font-medium">Belum TTD</span>
@@ -1179,8 +1182,8 @@
                 @else
                 <td rowspan="2" class="px-1 py-1 border-r border-b-2 border-slate-900 text-center align-middle bg-white">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4') {
-                            $rawSignSh = $ttdByLevel['dept_head']['user']['nama'] ?? '';
+                        if ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head') {
+                            $rawSignSh = $ttdByLevel['dept_head']['user']['nama'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '');
                             $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : $dhNama;
                         } else {
                             $rawSignSh = $ttdByLevel['section_head']['user']['nama'] ?? '';
@@ -1215,7 +1218,7 @@
                 @else
                 <td rowspan="2" class="px-1 py-1 border-b-2 border-slate-900 text-center align-middle bg-white">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4') {
+                        if (in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true)) {
                             $rawSignDh = $ttdByLevel['div_head']['user']['nama'] ?? '';
                             $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : $divHeadNama;
                         } else {
@@ -1307,7 +1310,17 @@
                                     {{ $col1Title }}
                                 </th>
                                 <th class="border-r border-slate-900 p-1.5 w-2/12 bg-[#bfbfbf]"></th>
-                                <th class="p-1.5 w-2/12 {{ $canEditDeptHead ? 'bg-emerald-100 text-emerald-950 font-black' : '' }}">
+                                <th class="p-1.5 w-2/12 {{ $canEditDivHead ? 'bg-emerald-100 text-emerald-950 font-black' : '' }}">
+                                    {{ $col3Title }}
+                                </th>
+                                @elseif($subFormVariant === 'section_head')
+                                <th class="border-r border-slate-900 p-1.5 w-1/12 {{ $canEditForeman ? 'bg-emerald-100 text-emerald-950 font-black' : '' }}">
+                                    {{ $col1Title }}
+                                </th>
+                                <th class="border-r border-slate-900 p-1.5 w-2/12 {{ $canEditDeptHead ? 'bg-emerald-100 text-emerald-950 font-black' : '' }}">
+                                    {{ $col2Title }}
+                                </th>
+                                <th class="p-1.5 w-2/12 {{ $canEditDivHead ? 'bg-emerald-100 text-emerald-950 font-black' : '' }}">
                                     {{ $col3Title }}
                                 </th>
                                 @else
@@ -1596,7 +1609,7 @@
                                     @endif
 
                                     <!-- Section Head / Dept Head Score Column (Col 4): Clickable Excel-style cell -->
-                                    @if($subFormVariant === 'karyawan_gol4')
+                                    @if($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head')
                                     <td class="border-r border-slate-900 p-1 text-center align-middle {{ $canEditDeptHead ? 'bg-[#e2efda] hover:bg-[#d5ebd0] cursor-pointer' : 'bg-white' }}"
                                         @if($canEditDeptHead)
                                         @click.stop="openRubrikModal('{{ $aspectCode }}', '{{ addslashes($aspectName) }}', 'dept_head')"
@@ -1709,7 +1722,7 @@
                                     @endif
 
                                     <!-- Dept Head / Div Head Score Column (Col 5): Clickable Excel-style cell -->
-                                    @if($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'direct_div_subordinate')
+                                    @if(in_array($subFormVariant, ['karyawan_gol4', 'direct_div_subordinate', 'section_head', 'dept_head'], true))
                                     <td class="p-1 text-center align-middle {{ $canEditDivHead ? 'bg-[#e2efda] hover:bg-[#d5ebd0] cursor-pointer' : 'bg-white' }}"
                                         @if($canEditDivHead)
                                         @click.stop="openRubrikModal('{{ $aspectCode }}', '{{ addslashes($aspectName) }}', 'div_head')"
@@ -1896,10 +1909,32 @@
                                     </td>
                                     <td class="border-r border-slate-900 p-1 bg-[#bfbfbf]"></td>
                                     <td class="p-1 text-center font-mono font-bold text-slate-900">
+                                        @if(!$canViewDivHead)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsDivHead['{{ $groupKey }}']?.sum ?? '0'">{{ $calcDivHead['groups'][$groupKey]['total_sum'] ?? 0 }}</span>
+                                        @endif
+                                    </td>
+                                    @elseif($subFormVariant === 'section_head')
+                                    <td class="border-r border-slate-900 p-1 text-center font-mono font-bold text-slate-900">
+                                        @if(!$canViewForeman)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsForeman['{{ $groupKey }}']?.sum ?? '0'">0</span>
+                                        @endif
+                                    </td>
+                                    <td class="border-r border-slate-900 p-1 text-center font-mono font-bold text-slate-900">
                                         @if(!$canViewDeptHead)
                                             <span class="text-slate-400 font-normal">-</span>
                                         @else
                                             <span x-text="totalsDeptHead['{{ $groupKey }}']?.sum ?? '0'">{{ $calcDeptHead['groups'][$groupKey]['total_sum'] ?? 0 }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="p-1 text-center font-mono font-bold text-slate-900">
+                                        @if(!$canViewDivHead)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsDivHead['{{ $groupKey }}']?.sum ?? '0'">{{ $calcDivHead['groups'][$groupKey]['total_sum'] ?? 0 }}</span>
                                         @endif
                                     </td>
                                     @else
@@ -2017,10 +2052,32 @@
                                     </td>
                                     <td class="border-r border-slate-900 p-1 bg-[#bfbfbf]"></td>
                                     <td class="p-1 text-center font-mono text-slate-900">
+                                        @if(!$canViewDivHead)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsDivHead['{{ $groupKey }}']?.avg ?? '0.00'">{{ isset($calcDivHead['groups'][$groupKey]['average']) ? number_format($calcDivHead['groups'][$groupKey]['average'], 2) : '0.00' }}</span>
+                                        @endif
+                                    </td>
+                                    @elseif($subFormVariant === 'section_head')
+                                    <td class="border-r border-slate-900 p-1 text-center font-mono text-slate-900">
+                                        @if(!$canViewForeman)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsForeman['{{ $groupKey }}']?.avg ?? '0.00'">0.00</span>
+                                        @endif
+                                    </td>
+                                    <td class="border-r border-slate-900 p-1 text-center font-mono text-slate-900">
                                         @if(!$canViewDeptHead)
                                             <span class="text-slate-400 font-normal">-</span>
                                         @else
                                             <span x-text="totalsDeptHead['{{ $groupKey }}']?.avg ?? '0.00'">{{ isset($calcDeptHead['groups'][$groupKey]['average']) ? number_format($calcDeptHead['groups'][$groupKey]['average'], 2) : '0.00' }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="p-1 text-center font-mono text-slate-900">
+                                        @if(!$canViewDivHead)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsDivHead['{{ $groupKey }}']?.avg ?? '0.00'">{{ isset($calcDivHead['groups'][$groupKey]['average']) ? number_format($calcDivHead['groups'][$groupKey]['average'], 2) : '0.00' }}</span>
                                         @endif
                                     </td>
                                     @else
@@ -2121,10 +2178,32 @@
                                     </td>
                                     <td class="border-r border-slate-900 p-1 bg-[#bfbfbf]"></td>
                                     <td class="p-1 text-center font-mono font-black text-slate-900 bg-slate-100">
+                                        @if(!$canViewDivHead)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsDivHead['{{ $groupKey }}']?.weighted ?? '0.00'">{{ isset($calcDivHead['groups'][$groupKey]['weighted_score']) ? number_format($calcDivHead['groups'][$groupKey]['weighted_score'], 2) : '0.00' }}</span>
+                                        @endif
+                                    </td>
+                                    @elseif($subFormVariant === 'section_head')
+                                    <td class="border-r border-slate-900 p-1 text-center font-mono font-black text-slate-900 bg-slate-100">
+                                        @if(!$canViewForeman)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsForeman['{{ $groupKey }}']?.weighted ?? '0.00'">0.00</span>
+                                        @endif
+                                    </td>
+                                    <td class="border-r border-slate-900 p-1 text-center font-mono font-black text-slate-900 bg-slate-100">
                                         @if(!$canViewDeptHead)
                                             <span class="text-slate-400 font-normal">-</span>
                                         @else
                                             <span x-text="totalsDeptHead['{{ $groupKey }}']?.weighted ?? '0.00'">{{ isset($calcDeptHead['groups'][$groupKey]['weighted_score']) ? number_format($calcDeptHead['groups'][$groupKey]['weighted_score'], 2) : '0.00' }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="p-1 text-center font-mono font-black text-slate-900 bg-slate-100">
+                                        @if(!$canViewDivHead)
+                                            <span class="text-slate-400 font-normal">-</span>
+                                        @else
+                                            <span x-text="totalsDivHead['{{ $groupKey }}']?.weighted ?? '0.00'">{{ isset($calcDivHead['groups'][$groupKey]['weighted_score']) ? number_format($calcDivHead['groups'][$groupKey]['weighted_score'], 2) : '0.00' }}</span>
                                         @endif
                                     </td>
                                     @else
@@ -3565,17 +3644,19 @@ function penilaianApp() {
                 if (lvl === 'dept_head') return this.totalsDeptHead[groupKey]?.weighted || '0.00';
                 if (lvl === 'section_head') return this.totalsSectionHead[groupKey]?.weighted || '0.00';
 
-                if ({{ $canViewDeptHead ? 'true' : 'false' }} && parseFloat(this.totalsDivHead[groupKey]?.weighted || 0) > 0) return this.totalsDivHead[groupKey].weighted;
+                if ({{ $canViewDivHead ? 'true' : 'false' }} && parseFloat(this.totalsDivHead[groupKey]?.weighted || 0) > 0) return this.totalsDivHead[groupKey].weighted;
                 if ({{ $canViewDeptHead ? 'true' : 'false' }} && parseFloat(this.totalsDeptHead[groupKey]?.weighted || 0) > 0) return this.totalsDeptHead[groupKey].weighted;
                 if ({{ $canViewSectionHead ? 'true' : 'false' }} && parseFloat(this.totalsSectionHead[groupKey]?.weighted || 0) > 0) return this.totalsSectionHead[groupKey].weighted;
                 return '0.00';
             }
 
+            if (lvl === 'div_head') return this.totalsDivHead[groupKey]?.weighted || '0.00';
             if (lvl === 'dept_head') return this.totalsDeptHead[groupKey]?.weighted || '0.00';
             if (lvl === 'section_head') return this.totalsSectionHead[groupKey]?.weighted || '0.00';
             if (lvl === 'foreman') return this.totalsForeman[groupKey]?.weighted || '0.00';
 
             // Fallback for read-only view: highest level with value > 0 that this user is permitted to view
+            if ({{ $canViewDivHead ? 'true' : 'false' }} && parseFloat(this.totalsDivHead[groupKey]?.weighted || 0) > 0) return this.totalsDivHead[groupKey].weighted;
             if ({{ $canViewDeptHead ? 'true' : 'false' }} && parseFloat(this.totalsDeptHead[groupKey]?.weighted || 0) > 0) return this.totalsDeptHead[groupKey].weighted;
             if ({{ $canViewSectionHead ? 'true' : 'false' }} && parseFloat(this.totalsSectionHead[groupKey]?.weighted || 0) > 0) return this.totalsSectionHead[groupKey].weighted;
             if ({{ $canViewForeman ? 'true' : 'false' }} && parseFloat(this.totalsForeman[groupKey]?.weighted || 0) > 0) return this.totalsForeman[groupKey].weighted;
@@ -3609,16 +3690,18 @@ function penilaianApp() {
                 if (lvl === 'dept_head') return this.grandTotalDeptHead || '0.00';
                 if (lvl === 'section_head') return this.grandTotalSectionHead || '0.00';
 
-                if ({{ $canViewDeptHead ? 'true' : 'false' }} && parseFloat(this.grandTotalDivHead || 0) > 0) return this.grandTotalDivHead;
+                if ({{ $canViewDivHead ? 'true' : 'false' }} && parseFloat(this.grandTotalDivHead || 0) > 0) return this.grandTotalDivHead;
                 if ({{ $canViewDeptHead ? 'true' : 'false' }} && parseFloat(this.grandTotalDeptHead || 0) > 0) return this.grandTotalDeptHead;
                 if ({{ $canViewSectionHead ? 'true' : 'false' }} && parseFloat(this.grandTotalSectionHead || 0) > 0) return this.grandTotalSectionHead;
                 return '0.00';
             }
 
+            if (lvl === 'div_head') return this.grandTotalDivHead || '0.00';
             if (lvl === 'dept_head') return this.grandTotalDeptHead || '0.00';
             if (lvl === 'section_head') return this.grandTotalSectionHead || '0.00';
             if (lvl === 'foreman') return this.grandTotalForeman || '0.00';
 
+            if ({{ $canViewDivHead ? 'true' : 'false' }} && parseFloat(this.grandTotalDivHead || 0) > 0) return this.grandTotalDivHead;
             if ({{ $canViewDeptHead ? 'true' : 'false' }} && parseFloat(this.grandTotalDeptHead || 0) > 0) return this.grandTotalDeptHead;
             if ({{ $canViewSectionHead ? 'true' : 'false' }} && parseFloat(this.grandTotalSectionHead || 0) > 0) return this.grandTotalSectionHead;
             if ({{ $canViewForeman ? 'true' : 'false' }} && parseFloat(this.grandTotalForeman || 0) > 0) return this.grandTotalForeman;

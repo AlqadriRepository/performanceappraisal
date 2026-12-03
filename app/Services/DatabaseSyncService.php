@@ -342,11 +342,13 @@ class DatabaseSyncService
             $hasForemanTtd = DB::table('tanda_tangan')->where('dokumen_id', $d->id)->where('level', 'foreman')->exists();
             $hasForemanScore = DB::table('nilai')->where('dokumen_id', $d->id)->where('level', 'foreman')->exists();
             $hasDeptTtd = DB::table('tanda_tangan')->where('dokumen_id', $d->id)->where('level', 'dept_head')->exists();
+            $hasDeptScore = DB::table('nilai')->where('dokumen_id', $d->id)->where('level', 'dept_head')->exists();
             $hasDivTtd = DB::table('tanda_tangan')->where('dokumen_id', $d->id)->where('level', 'div_head')->exists();
+            $hasDivScore = DB::table('nilai')->where('dokumen_id', $d->id)->where('level', 'div_head')->exists();
             $hasTotal = !empty($d->total_nilai);
 
             // Jika dokumen sudah memiliki nilai atau tanda tangan digital asli, jangan sentuh
-            if ($hasTotal || $hasShTtd || $hasForemanTtd || $hasDeptTtd || $hasDivTtd || $hasShScore || $hasForemanScore) {
+            if ($hasTotal || $hasShTtd || $hasForemanTtd || $hasDeptTtd || $hasDivTtd || $hasShScore || $hasForemanScore || $hasDeptScore || $hasDivScore) {
                 continue;
             }
 

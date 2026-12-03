@@ -1642,12 +1642,11 @@ class PenilaianController extends Controller
                     ];
                 }
                 // Di Form 07-006 Varian Section Head (07-006-SH):
-                // slot foreman = Mandiri, slot section_head = Dept Head, slot dept_head = Div Head
-                // Dept Head menilai di slot section_head, dan atasan (Div Head) di slot dept_head.
+                // slot foreman = Mandiri, slot dept_head = Dept Head, slot div_head = Div Head
                 return [
                     'can_view_foreman' => true,
                     'can_view_section_head' => true,
-                    'can_view_dept_head' => false,
+                    'can_view_dept_head' => true,
                     'can_view_div_head' => false,
                 ];
             }
@@ -2864,19 +2863,9 @@ class PenilaianController extends Controller
                 if (in_array($status, ['menunggu_foreman', 'draft', 'menunggu_section_head', 'revisi'])) {
                     continue;
                 }
-                // For 07-006-SH / Golongan 4 forms, section_head is Department Head (Atasan Langsung)
-                // When status is 'menunggu_dept_head', Department Head has NOT signed yet!
-                if ($isGol4Up && !$isKaryawan07006 && $status === 'menunggu_dept_head') {
-                    continue;
-                }
             }
             if ($level === 'dept_head') {
                 if (in_array($status, ['menunggu_foreman', 'draft', 'menunggu_section_head', 'menunggu_dept_head', 'revisi'])) {
-                    continue;
-                }
-                // For Golongan 4 forms (except karyawan_gol4 and dept_and_div), dept_head is Division Head (Penilai Final)
-                // When status is 'menunggu_div_head', Division Head has NOT signed yet!
-                if ($isGol4Up && !$isKaryawan07006 && !self::isDirectDeptDivSubordinate($karyawan, $dokumen) && $status === 'menunggu_div_head') {
                     continue;
                 }
             }
@@ -2936,31 +2925,13 @@ class PenilaianController extends Controller
                         $signerName = !empty($dokumen['nama_foreman']) ? $dokumen['nama_foreman'] : ($karyawan['foreman_nama'] ?? null);
                     }
                 } elseif ($level === 'section_head') {
-                    if ($isKaryawan07006) {
-                        $signerNrp = !empty($dokumen['nrp_section_head']) ? $dokumen['nrp_section_head'] : ($karyawan['nrp_section_head'] ?? null);
-                        $signerName = !empty($dokumen['nama_section_head']) ? $dokumen['nama_section_head'] : ($karyawan['section_head_nama'] ?? null);
-                        $signerRole = 'section_head';
-                    } elseif ($isGol4Up) {
-                        $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
-                        $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
-                        $signerRole = 'dept_head';
-                    } else {
-                        $signerNrp = !empty($dokumen['nrp_section_head']) ? $dokumen['nrp_section_head'] : ($karyawan['nrp_section_head'] ?? null);
-                        $signerName = !empty($dokumen['nama_section_head']) ? $dokumen['nama_section_head'] : ($karyawan['section_head_nama'] ?? null);
-                    }
+                    $signerNrp = !empty($dokumen['nrp_section_head']) ? $dokumen['nrp_section_head'] : ($karyawan['nrp_section_head'] ?? null);
+                    $signerName = !empty($dokumen['nama_section_head']) ? $dokumen['nama_section_head'] : ($karyawan['section_head_nama'] ?? null);
+                    $signerRole = 'section_head';
                 } elseif ($level === 'dept_head') {
-                    if ($isKaryawan07006 || self::isDirectDeptDivSubordinate($karyawan, $dokumen)) {
-                        $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
-                        $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
-                        $signerRole = 'dept_head';
-                    } elseif ($isGol4Up) {
-                        $signerNrp = !empty($dokumen['nrp_div_head']) ? $dokumen['nrp_div_head'] : ($karyawan['nrp_div_head'] ?? null);
-                        $signerName = !empty($dokumen['nama_div_head']) ? $dokumen['nama_div_head'] : ($karyawan['div_head_nama'] ?? null);
-                        $signerRole = 'div_head';
-                    } else {
-                        $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
-                        $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
-                    }
+                    $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
+                    $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
+                    $signerRole = 'dept_head';
                 } elseif ($level === 'div_head') {
                     $signerNrp = !empty($dokumen['nrp_div_head']) ? $dokumen['nrp_div_head'] : ($karyawan['nrp_div_head'] ?? null);
                     $signerName = !empty($dokumen['nama_div_head']) ? $dokumen['nama_div_head'] : ($karyawan['div_head_nama'] ?? null);
@@ -3494,6 +3465,7 @@ class PenilaianController extends Controller
         $calcForeman = $this->calcService->calculate($kodeForm, $scoresByLevel['foreman']);
         $calcSectionHead = $this->calcService->calculate($kodeForm, $scoresByLevel['section_head']);
         $calcDeptHead = $this->calcService->calculate($kodeForm, $scoresByLevel['dept_head']);
+        $calcDivHead = $this->calcService->calculate($kodeForm, $scoresByLevel['div_head'] ?? []);
 
         $isSelfDoc = (strcasecmp($dokumen['nrp'] ?? '', $user->nrp ?? '') === 0);
         if ($isSelfDoc) {
@@ -3685,10 +3657,10 @@ class PenilaianController extends Controller
                 } elseif (in_array($status, ['menunggu_dept_head', 'revisi'])) {
                     $isGol4UpDoc = self::isForm07006($kodeForm);
                     if ($isGol4UpDoc) {
-                        // Menilai Section Head / Gol 4 Non Kasie pada Form 07-006 (Slot Kolom 2 / section_head)
-                        if (empty($ttdByLevel['section_head'])) {
-                            $canEditSectionHead = true;
-                            $canSignSectionHead = true;
+                        // Menilai Section Head / Gol 4 Non Kasie pada Form 07-006 (Slot Kolom 2 / dept_head)
+                        if (empty($ttdByLevel['dept_head'])) {
+                            $canEditDeptHead = true;
+                            $canSignDeptHead = true;
                             $canRevisi = true;
                         }
                     } else {
@@ -3753,16 +3725,16 @@ class PenilaianController extends Controller
                         $canRevisi = ($status === 'selesai');
                     }
                 } else {
-                    // Penilaian & Finalisasi Kuota Division Head (Penilai Akhir)
+                    // Penilaian & Finalisasi Kuota Division Head (Penilai Akhir) pada slot div_head
                     if (in_array($status, ['menunggu_div_head', 'selesai', 'revisi'])) {
-                        if ($status !== 'selesai' || empty($ttdByLevel['dept_head'])) {
-                            $canEditDeptHead = true;
-                            $canSignDeptHead = true;
+                        if ($status !== 'selesai' || empty($ttdByLevel['div_head'])) {
+                            $canEditDivHead = true;
+                            $canSignDivHead = true;
                         }
                         $canRevisi = true;
                     } else {
-                        $canEditDeptHead = false;
-                        $canSignDeptHead = false;
+                        $canEditDivHead = false;
+                        $canSignDivHead = false;
                         $canRevisi = false;
                     }
                 }
@@ -7410,11 +7382,11 @@ class PenilaianController extends Controller
             );
 
             $deptScores = null;
-            if ($isSectionHeadEmp && $docId && isset($allScoresByDocAndLevel[$docId]['section_head']) && count($allScoresByDocAndLevel[$docId]['section_head']) > 0) {
-                // Pada Form 07-006 Section Head, slot section_head adalah review dari Dept Head
-                $deptScores = $allScoresByDocAndLevel[$docId]['section_head'];
-            } elseif ($docId && isset($allScoresByDocAndLevel[$docId]['dept_head']) && count($allScoresByDocAndLevel[$docId]['dept_head']) > 0) {
+            if ($docId && isset($allScoresByDocAndLevel[$docId]['dept_head']) && count($allScoresByDocAndLevel[$docId]['dept_head']) > 0) {
                 $deptScores = $allScoresByDocAndLevel[$docId]['dept_head'];
+            } elseif ($isSectionHeadEmp && $docId && isset($allScoresByDocAndLevel[$docId]['section_head']) && count($allScoresByDocAndLevel[$docId]['section_head']) > 0) {
+                // Fallback untuk Form 07-006 Section Head jika slot dept_head belum terisi
+                $deptScores = $allScoresByDocAndLevel[$docId]['section_head'];
             }
 
             $deptCalculatedGrade = '';
@@ -10426,16 +10398,15 @@ class PenilaianController extends Controller
 
             // 3. NILAI PK DEPT (Dept Head/Manager: sama dengan PK MANDIRI; Secretary/Div Head: '-'; Karyawan lain: sesuai nilai Dept Head)
             $pkDept = '-';
+            $hasExplicitDeptScores = $docId && !empty($nilaiByDoc[$docId]['dept_head']);
             if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
                 $pkDept = '-';
             } elseif ($isDeptHeadSelfForm) {
                 $pkDept = $pkMandiri;
-            } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
-                $dhSlotLevel = $isSectionHeadSelfForm
-                    ? (($status === 'selesai' && empty($nilaiByDoc[$docId]['div_head']) && !empty($nilaiByDoc[$docId]['section_head']))
-                        ? 'section_head'
-                        : (($docId && !empty($nilaiByDoc[$docId]['dept_head'])) ? 'dept_head' : 'section_head'))
-                    : 'dept_head';
+            } elseif (in_array($status, ['menunggu_div_head', 'selesai']) || $hasExplicitDeptScores) {
+                $dhSlotLevel = ($docId && !empty($nilaiByDoc[$docId]['dept_head']))
+                    ? 'dept_head'
+                    : ($isSectionHeadSelfForm ? 'section_head' : 'dept_head');
                 $dhScores = ($docId && isset($nilaiByDoc[$docId][$dhSlotLevel])) ? $nilaiByDoc[$docId][$dhSlotLevel] : [];
                 if (!empty($dhScores)) {
                     $calcDH = $this->calcService->calculate($kodeForm, $dhScores);
@@ -10443,10 +10414,10 @@ class PenilaianController extends Controller
                 } else {
                     $calcDeptGrade = null;
                 }
-                if (!empty($doc['docking_dept']) && $doc['docking_dept'] !== '-') {
-                    $pkDept = $doc['docking_dept'];
-                } elseif ($calcDeptGrade !== null) {
+                if ($calcDeptGrade !== null) {
                     $pkDept = $calcDeptGrade;
+                } elseif (!empty($doc['docking_dept']) && $doc['docking_dept'] !== '-') {
+                    $pkDept = $doc['docking_dept'];
                 } elseif ($status === 'selesai') {
                     $pkDept = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
                         ? $doc['docking_final']
@@ -10499,6 +10470,10 @@ class PenilaianController extends Controller
                 $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
                     ? $doc['docking_final']
                     : ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : (!empty($doc['grade_original']) ? $doc['grade_original'] : '-')));
+            } elseif ($pkDept !== '-') {
+                $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
+                    ? $doc['docking_final']
+                    : $pkDept;
             }
 
             // PK Original (dipertahankan untuk backward compatibility)

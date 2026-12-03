@@ -137,9 +137,10 @@ class HasilInputController extends Controller
 
             $scores = [];
             if ($docId && isset($nilaiByDoc[$docId])) {
-                $scores = $nilaiByDoc[$docId]['dept_head'] 
-                    ?? $nilaiByDoc[$docId]['section_head'] 
-                    ?? $nilaiByDoc[$docId]['foreman'] 
+                $scores = $nilaiByDoc[$docId]['div_head']
+                    ?? $nilaiByDoc[$docId]['dept_head']
+                    ?? $nilaiByDoc[$docId]['section_head']
+                    ?? $nilaiByDoc[$docId]['foreman']
                     ?? [];
             }
 
@@ -176,8 +177,8 @@ class HasilInputController extends Controller
                 'man_management_bobot' => $manMgtVal,
 
                 // Total & Notes
-                'nilai_pk' => (float)($doc['total_nilai'] ?? $calc['grand_total']),
-                'grade' => $doc['grade_original'] ?? ($calc['grand_total'] > 0 ? $this->calcService->scoreToGrade($calc['grand_total']) : 'K'),
+                'nilai_pk' => (float)($calc['grand_total'] > 0 ? $calc['grand_total'] : ($doc['total_nilai'] ?? 0)),
+                'grade' => ($calc['grand_total'] > 0 ? $this->calcService->scoreToGrade($calc['grand_total']) : ($doc['docking_final'] ?? $doc['grade_original'] ?? 'K')),
                 'catatan_atasan' => $catatan,
                 'bagian' => $k['seksi'] ?? '-',
             ];
