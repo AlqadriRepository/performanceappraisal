@@ -568,11 +568,10 @@
                 <td rowspan="2" style="border-bottom: 1.5px solid #000000; border-right: 1px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php 
                         $rawSignDh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
-                        $colDeptName = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : $dhNama;
+                        $colDeptName = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : '';
                     @endphp
                     @if(empty($colDeptName) || $colDeptName === '-')
                         <div style="font-size: 5.5pt; font-weight: bold; color: #64748b; line-height: 1;">-</div>
-                        <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Dept. Head</div>
                     @else
                         <div style="font-size: 5.5pt; font-weight: bold; color: #0f172a; line-height: 1;">{{ $colDeptName }}</div>
                         <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Dept. Head</div>
@@ -581,22 +580,20 @@
                 @else
                 <td rowspan="2" style="border-bottom: 1.5px solid #000000; border-right: 1px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head') {
-                            $rawSignSh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? ($ttdByLevel['section_head']['signer_name'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '')));
-                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : $dhNama;
+                        $isCol7DeptHeadPdf = ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head');
+                        if ($isCol7DeptHeadPdf) {
+                            $rawSignSh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
+                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : '';
                         } else {
                             $rawSignSh = $ttdByLevel['section_head']['signer_name'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '');
-                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : ($isGol4Up ? ($dhNama ?: '') : $shNama);
+                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : ($isGol4Up ? '' : $shNama);
                         }
                     @endphp
                     @if(empty($col7Name) || $col7Name === '-')
                         <div style="font-size: 5.5pt; font-weight: bold; color: #64748b; line-height: 1;">-</div>
-                        @if($isGol4Up || $subFormVariant === 'karyawan_gol4')
-                            <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Dept. Head</div>
-                        @endif
                     @else
                         <div style="font-size: 5.5pt; font-weight: bold; color: #0f172a; line-height: 1;">{{ $col7Name }}</div>
-                        @if(($isGol4Up || $subFormVariant === 'karyawan_gol4') && empty($rawSignSh))
+                        @if($isCol7DeptHeadPdf)
                             <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Dept. Head</div>
                         @endif
                     @endif
@@ -609,11 +606,10 @@
                 <td rowspan="2" style="border-right: none; border-bottom: 1.5px solid #000000; text-align: center; vertical-align: middle; padding: 1px; background: #ffffff;">
                     @php
                         $rawSignDiv = $ttdByLevel['div_head']['signer_name'] ?? ($ttdByLevel['div_head']['user']['nama'] ?? '');
-                        $col8Name = !empty($rawSignDiv) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDiv)) : $divHeadNama;
+                        $col8Name = !empty($rawSignDiv) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDiv)) : '';
                     @endphp
                     @if(empty($col8Name) || $col8Name === '-')
                         <div style="font-size: 5.5pt; font-weight: bold; color: #64748b; line-height: 1;">-</div>
-                        <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Div. Head</div>
                     @else
                         <div style="font-size: 5.5pt; font-weight: bold; color: #0f172a; line-height: 1;">{{ $col8Name }}</div>
                         <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Div. Head</div>
@@ -622,29 +618,20 @@
                 @else
                 <td rowspan="2" style="border-right: none; border-bottom: 1.5px solid #000000; text-align: center; vertical-align: middle; padding: 1px;">
                     @php
-                        if (in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true)) {
+                        $isCol8DivHeadPdf = in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true);
+                        if ($isCol8DivHeadPdf) {
                             $rawSignDh = $ttdByLevel['div_head']['signer_name'] ?? ($ttdByLevel['div_head']['user']['nama'] ?? '');
-                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : $divHeadNama;
+                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : '';
                         } else {
                             $rawSignDh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
-                            $hasDhTtd = !empty($ttdByLevel['dept_head']);
-                            $divHeadFallback = trim(preg_replace('/\s*\(.*?\)/', '', (string)($karyawan['div_head_nama'] ?? '')));
-                            if ($isGol4Up && (strcasecmp($divHeadFallback, $karyawan['nama_lengkap'] ?? '') === 0 || $subFormVariant === 'div_head')) {
-                                $divHeadFallback = '';
-                            }
-                            $col8Name = !empty($rawSignDh)
-                                ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh))
-                                : ($isGol4Up ? ($divHeadFallback ?: '') : $dhNama);
+                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : '';
                         }
                     @endphp
                     @if(empty($col8Name) || $col8Name === '-')
                         <div style="font-size: 5.5pt; font-weight: bold; color: #64748b; line-height: 1;">-</div>
-                        @if($isGol4Up || $subFormVariant === 'karyawan_gol4')
-                            <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Div. Head</div>
-                        @endif
                     @else
                         <div style="font-size: 5.5pt; font-weight: bold; color: #0f172a; line-height: 1;">{{ $col8Name }}</div>
-                        @if(($isGol4Up || $subFormVariant === 'karyawan_gol4') && empty($rawSignDh))
+                        @if($isCol8DivHeadPdf)
                             <div style="font-size: 4.5pt; color: #94a3b8; line-height: 1.1; margin-top: 1px;">Div. Head</div>
                         @endif
                     @endif

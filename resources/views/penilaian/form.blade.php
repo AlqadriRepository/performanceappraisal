@@ -1169,33 +1169,34 @@
                 @elseif($subFormVariant === 'dept_and_div')
                 <td rowspan="2" class="px-1 py-1 border-r border-b-2 border-slate-900 text-center align-middle bg-white">
                     @php
-                        $rawSignDh = $ttdByLevel['dept_head']['user']['nama'] ?? '';
-                        $col7Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : $dhNama;
+                        $rawSignDh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
+                        $col7Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : '';
                     @endphp
                     @if(!empty($col7Name))
                         <span class="text-[10px] sm:text-[11px] text-slate-900 font-bold block leading-tight">{{ $col7Name }}</span>
+                        <span class="text-[8.5px] text-slate-500 font-medium block">Dept. Head</span>
                     @else
                         <span class="text-[10px] text-slate-400 italic font-medium">-</span>
                     @endif
-                    <span class="text-[8.5px] text-slate-500 font-medium block">Dept. Head</span>
                 </td>
                 @else
                 <td rowspan="2" class="px-1 py-1 border-r border-b-2 border-slate-900 text-center align-middle bg-white">
                     @php
-                        if ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head') {
-                            $rawSignSh = $ttdByLevel['dept_head']['user']['nama'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '');
-                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : $dhNama;
+                        $isCol7DeptHead = ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'section_head');
+                        if ($isCol7DeptHead) {
+                            $rawSignSh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
+                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : '';
                         } else {
-                            $rawSignSh = $ttdByLevel['section_head']['user']['nama'] ?? '';
-                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : ($isGol4Up ? ($dhNama ?: $shNama) : $shNama);
+                            $rawSignSh = $ttdByLevel['section_head']['signer_name'] ?? ($ttdByLevel['section_head']['user']['nama'] ?? '');
+                            $col7Name = !empty($rawSignSh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignSh)) : ($isGol4Up ? '' : $shNama);
                         }
                     @endphp
                     @if(!empty($col7Name))
                         <span class="text-[10px] sm:text-[11px] text-slate-900 font-bold block leading-tight">{{ $col7Name }}</span>
+                        @if($isCol7DeptHead)<span class="text-[8.5px] text-slate-500 font-medium block">Dept. Head</span>@endif
                     @else
                         <span class="text-[10px] text-slate-400 italic font-medium">-</span>
                     @endif
-                    @if($isGol4Up || $subFormVariant === 'karyawan_gol4')<span class="text-[8.5px] text-slate-500 font-medium block">Dept. Head</span>@endif
                 </td>
                 @endif
 
@@ -1205,33 +1206,34 @@
                 @elseif($subFormVariant === 'direct_div_subordinate' || $subFormVariant === 'dept_and_div')
                 <td rowspan="2" class="px-1 py-1 border-b-2 border-slate-900 text-center align-middle bg-white">
                     @php
-                        $rawSignDiv = $ttdByLevel['div_head']['user']['nama'] ?? '';
-                        $col8Name = !empty($rawSignDiv) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDiv)) : $divHeadNama;
+                        $rawSignDiv = $ttdByLevel['div_head']['signer_name'] ?? ($ttdByLevel['div_head']['user']['nama'] ?? '');
+                        $col8Name = !empty($rawSignDiv) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDiv)) : '';
                     @endphp
                     @if(!empty($col8Name))
                         <span class="text-[10px] sm:text-[11px] text-slate-900 font-bold block leading-tight">{{ $col8Name }}</span>
+                        <span class="text-[8.5px] text-slate-500 font-medium block">Div. Head</span>
                     @else
                         <span class="text-[10px] text-slate-400 italic font-medium">-</span>
                     @endif
-                    <span class="text-[8.5px] text-slate-500 font-medium block">Div. Head</span>
                 </td>
                 @else
                 <td rowspan="2" class="px-1 py-1 border-b-2 border-slate-900 text-center align-middle bg-white">
                     @php
-                        if (in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true)) {
-                            $rawSignDh = $ttdByLevel['div_head']['user']['nama'] ?? '';
-                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : $divHeadNama;
+                        $isCol8DivHead = in_array($subFormVariant, ['karyawan_gol4', 'section_head', 'dept_head'], true);
+                        if ($isCol8DivHead) {
+                            $rawSignDh = $ttdByLevel['div_head']['signer_name'] ?? ($ttdByLevel['div_head']['user']['nama'] ?? '');
+                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : '';
                         } else {
-                            $rawSignDh = $ttdByLevel['dept_head']['user']['nama'] ?? '';
-                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : ($isGol4Up ? '' : $dhNama);
+                            $rawSignDh = $ttdByLevel['dept_head']['signer_name'] ?? ($ttdByLevel['dept_head']['user']['nama'] ?? '');
+                            $col8Name = !empty($rawSignDh) ? trim(preg_replace('/\s*\(.*?\)/', '', $rawSignDh)) : '';
                         }
                     @endphp
                     @if(!empty($col8Name))
                         <span class="text-[10px] sm:text-[11px] text-slate-900 font-bold block leading-tight">{{ $col8Name }}</span>
+                        @if($isCol8DivHead)<span class="text-[8.5px] text-slate-500 font-medium block">Div. Head</span>@endif
                     @else
                         <span class="text-[10px] text-slate-400 italic font-medium">-</span>
                     @endif
-                    @if($isGol4Up || $subFormVariant === 'karyawan_gol4')<span class="text-[8.5px] text-slate-500 font-medium block">Div. Head</span>@endif
                 </td>
                 @endif
             </tr>
@@ -2807,7 +2809,7 @@
                         <input type="hidden" 
                                name="scores[{{ $aspectCode }}]" 
                                id="modal_score_{{ $aspectCode }}"
-                               :value="(activeScores['{{ $aspectCode }}'] || (subFormVariant === 'dept_and_div' ? (signLevel === 'dept_head' ? scoresDeptHead['{{ $aspectCode }}'] : scoresDivHead['{{ $aspectCode }}']) : (subFormVariant === 'div_head' ? scoresDeptHead['{{ $aspectCode }}'] : (subFormVariant === 'karyawan_gol4' ? (signLevel === 'section_head' ? scoresSectionHead['{{ $aspectCode }}'] : (signLevel === 'dept_head' ? scoresDeptHead['{{ $aspectCode }}'] : scoresDivHead['{{ $aspectCode }}'])) : (signLevel === 'foreman' ? scoresForeman['{{ $aspectCode }}'] : (signLevel === 'section_head' ? scoresSectionHead['{{ $aspectCode }}'] : scoresDeptHead['{{ $aspectCode }}'])))))) || ''">
+                               :value="(activeScores['{{ $aspectCode }}'] || (subFormVariant === 'div_head' ? scoresDeptHead['{{ $aspectCode }}'] : ((signLevel === 'div_head' || subFormVariant === 'direct_div_subordinate') ? scoresDivHead['{{ $aspectCode }}'] : (signLevel === 'dept_head' ? scoresDeptHead['{{ $aspectCode }}'] : (signLevel === 'section_head' ? scoresSectionHead['{{ $aspectCode }}'] : scoresForeman['{{ $aspectCode }}']))))) || ''">
                     @endforeach
                 @endforeach
 
@@ -3275,7 +3277,13 @@ function penilaianApp() {
                 if (!lvl || lvl === '') {
                     lvl = (this.subFormVariant === 'div_head') ? 'dept_head' : 'dept_head';
                 }
-                let curScores = (this.subFormVariant === 'div_head') ? this.scoresDeptHead : (this.scoresDeptHead || this.scoresForeman);
+                let curScores = (this.subFormVariant === 'div_head')
+                    ? this.scoresDeptHead
+                    : ((lvl === 'div_head' || this.subFormVariant === 'direct_div_subordinate')
+                        ? this.scoresDivHead
+                        : (lvl === 'dept_head'
+                            ? this.scoresDeptHead
+                            : (lvl === 'section_head' ? this.scoresSectionHead : this.scoresForeman)));
                 const draftData = new FormData();
                 draftData.append('_token', '{{ csrf_token() }}');
                 draftData.append('level', lvl);
@@ -3778,16 +3786,13 @@ function penilaianApp() {
                 return;
             }
 
-            let curScores = (this.subFormVariant === 'direct_div_subordinate')
-                ? this.scoresDivHead
-                : ((this.subFormVariant === 'div_head')
-                    ? this.scoresDeptHead
-                    : ((this.subFormVariant === 'dept_and_div')
-                        ? (level === 'dept_head' ? this.scoresDeptHead : this.scoresDivHead)
-                        : ((this.subFormVariant === 'karyawan_gol4')
-                            ? (level === 'section_head' ? this.scoresSectionHead : (level === 'dept_head' ? this.scoresDeptHead : this.scoresDivHead))
-                            : ((level === 'foreman') ? this.scoresForeman : 
-                               ((level === 'section_head') ? this.scoresSectionHead : this.scoresDeptHead)))));
+            let curScores = (this.subFormVariant === 'div_head')
+                ? this.scoresDeptHead
+                : ((level === 'div_head' || this.subFormVariant === 'direct_div_subordinate')
+                    ? this.scoresDivHead
+                    : (level === 'dept_head'
+                        ? this.scoresDeptHead
+                        : (level === 'section_head' ? this.scoresSectionHead : this.scoresForeman)));
 
             // Validate that all aspects have been filled with scores 1 to 5
             let missingAspects = [];
@@ -4015,16 +4020,13 @@ function penilaianApp() {
             document.getElementById('modal_kekurangan').value = this.kekurangan || '';
 
             // Explicitly sync score inputs in modal to guarantee all scores are submitted
-            let curScores = (this.subFormVariant === 'direct_div_subordinate')
-                ? this.scoresDivHead
-                : ((this.subFormVariant === 'div_head')
-                    ? this.scoresDeptHead
-                    : ((this.subFormVariant === 'dept_and_div')
-                        ? (this.signLevel === 'dept_head' ? this.scoresDeptHead : this.scoresDivHead)
-                        : ((this.subFormVariant === 'karyawan_gol4')
-                            ? (this.signLevel === 'section_head' ? this.scoresSectionHead : (this.signLevel === 'dept_head' ? this.scoresDeptHead : this.scoresDivHead))
-                            : ((this.signLevel === 'foreman') ? this.scoresForeman : 
-                               ((this.signLevel === 'section_head') ? this.scoresSectionHead : this.scoresDeptHead)))));
+            let curScores = (this.subFormVariant === 'div_head')
+                ? this.scoresDeptHead
+                : ((this.signLevel === 'div_head' || this.subFormVariant === 'direct_div_subordinate')
+                    ? this.scoresDivHead
+                    : (this.signLevel === 'dept_head'
+                        ? this.scoresDeptHead
+                        : (this.signLevel === 'section_head' ? this.scoresSectionHead : this.scoresForeman)));
             
             for (let aCode in curScores) {
                 let el = document.getElementById('modal_score_' + aCode) || document.querySelector(`input[name="scores[${aCode}]"]`);
