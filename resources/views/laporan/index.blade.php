@@ -36,7 +36,7 @@
         'isSectionHeadWithoutForeman' => !empty($isSectionHeadWithoutForeman),
     ];
 @endphp
-<div class="space-y-6 max-w-full overflow-x-hidden" x-data="laporanExportModal()" @keydown.escape.window="closeModal()">
+<div id="laporan-ajax-shell" class="space-y-6 max-w-full overflow-x-hidden" x-data="laporanExportModal()" @keydown.escape.window="closeModal()">
 
     <!-- Header Section Card (Merah Musashi & Rounded-None) -->
     <div class="bg-gradient-to-r from-[#962226] via-[#92302e] to-[#781b1f] text-white rounded-none p-5 sm:p-6 border border-[#781b1f] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -853,7 +853,7 @@
             <div class="w-full sm:w-40 lg:w-44 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Department</label>
                 <select name="departemen"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Department' : 'Semua Department' }}</option>
                     @foreach($distinctDepts ?? [] as $dp)
@@ -868,7 +868,7 @@
             <div class="w-full sm:w-40 lg:w-44 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Division</label>
                 <select name="division"
-                        onchange="if(this.form.departemen) this.form.departemen.value=''; if(this.form.seksi) this.form.seksi.value=''; this.form.submit();"
+                        onchange="if(this.form.departemen) this.form.departemen.value=''; if(this.form.seksi) this.form.seksi.value=''; window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Division' : 'Semua Division' }}</option>
                     @foreach($distinctDivisions ?? [] as $divItem)
@@ -881,7 +881,7 @@
             <div class="w-full sm:w-36 lg:w-40 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Department</label>
                 <select name="departemen"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Department' : 'Semua Department' }}</option>
                     @foreach($distinctDepts ?? [] as $dp)
@@ -896,7 +896,7 @@
             <div class="w-full sm:w-44 lg:w-48 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Bagian</label>
                 <select name="bagian"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Bagian' : 'Semua Bagian' }}</option>
                     @foreach($distinctBagians as $b)
@@ -909,7 +909,7 @@
             <div class="w-full sm:w-36 lg:w-40 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Section</label>
                 <select name="seksi"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Section' : 'Semua Section' }}</option>
                     @foreach($distinctSeksi as $s)
@@ -924,7 +924,7 @@
             <div class="w-full sm:w-36 lg:w-40 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Position</label>
                 <select name="jabatan"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Position' : 'Semua Position' }}</option>
                     @foreach($distinctJabatans as $jb)
@@ -938,7 +938,7 @@
             <div class="w-full sm:w-36 lg:w-40 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">KJ / Golongan</label>
                 <select name="kj"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'KJ / Golongan' : 'Semua KJ / Golongan' }}</option>
                     @foreach($distinctKjs as $kjVal)
@@ -953,7 +953,7 @@
             <div class="w-full sm:w-28 lg:w-32 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Grade Nilai</label>
                 <select name="grade"
-                        onchange="this.form.submit();"
+                        onchange="window.laporanSubmitFilter && window.laporanSubmitFilter(this.form);"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Grade' : 'Semua Grade' }}</option>
                     <option value="S" {{ $filterGrade === 'S' ? 'selected' : '' }}>Grade S</option>
@@ -1701,6 +1701,8 @@ window.laporanExportModal = function () {
             form.querySelectorAll('input[type="text"], select').forEach(function(el) {
                 el.value = '';
             });
+            window.laporanSubmitFilter(form);
+            return;
         }
         window.location.href = '{{ route("laporan.index") }}';
     };
@@ -1718,7 +1720,66 @@ window.laporanExportModal = function () {
         });
         var qs = params.toString();
         var targetUrl = form.action + (qs ? ('?' + qs) : '');
-        window.location.href = targetUrl;
+        var shell = document.getElementById('laporan-ajax-shell');
+        if (!shell || typeof fetch !== 'function' || typeof DOMParser !== 'function') {
+            window.location.href = targetUrl;
+            return;
+        }
+
+        var activeEl = document.activeElement;
+        var wasSearch = activeEl && activeEl.id === 'laporan-search-input';
+        var selStart = wasSearch ? activeEl.selectionStart : null;
+        var selEnd = wasSearch ? activeEl.selectionEnd : null;
+
+        shell.style.opacity = '0.65';
+        shell.style.transition = 'opacity 120ms ease';
+
+        fetch(targetUrl, {
+            method: 'GET',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: filterAbort.signal
+        })
+        .then(function(resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.text();
+        })
+        .then(function(html) {
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var newShell = doc.getElementById('laporan-ajax-shell');
+            if (!newShell) {
+                window.location.href = targetUrl;
+                return;
+            }
+            shell.innerHTML = newShell.innerHTML;
+            shell.style.opacity = '1';
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState({}, '', targetUrl);
+            }
+            if (window.Alpine && typeof window.Alpine.initTree === 'function') {
+                window.Alpine.initTree(shell);
+            }
+            var newForm = document.getElementById('laporan-filter-form');
+            if (newForm) {
+                newForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    window.laporanSubmitFilter(newForm);
+                });
+            }
+            if (wasSearch) {
+                var newSearch = document.getElementById('laporan-search-input');
+                if (newSearch) {
+                    newSearch.focus();
+                    if (selStart !== null && selEnd !== null) {
+                        try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) {}
+                    }
+                }
+            }
+        })
+        .catch(function(err) {
+            if (err && err.name === 'AbortError') return;
+            shell.style.opacity = '1';
+            window.location.href = targetUrl;
+        });
     };
 
     var filterForm = document.getElementById('laporan-filter-form');

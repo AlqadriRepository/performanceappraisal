@@ -11495,7 +11495,7 @@ class PenilaianController extends Controller
 
             return redirect()->route('laporan.index', $request->except(['sync', 'refresh']))
                 ->with('success', 'Data Laporan berhasil disinkronkan langsung dari Google Spreadsheet!');
-        } elseif (!\Illuminate\Support\Facades\Cache::has('google_local_write_pending')) {
+        } elseif (!$request->ajax() && $request->header('X-Requested-With') !== 'XMLHttpRequest' && !\Illuminate\Support\Facades\Cache::has('google_local_write_pending')) {
             try {
                 \App\Services\GoogleSyncService::syncOperationalTablesFromGoogle(false);
             } catch (\Throwable $e) {

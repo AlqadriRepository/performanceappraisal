@@ -2781,15 +2781,21 @@ class GoogleSyncService
      */
     public static function syncOperationalIfStale(): void
     {
-        // First retry any failed document bundle syncs before pulling from Google
+        // Retry any failed document bundle syncs asynchronously (never block GET page loads)
         $pending = Cache::get('pending_google_sync_docs', []);
-        if (!empty($pending) && is_array($pending)) {
-            foreach (array_keys($pending) as $pendingDocId) {
-                try {
-                    self::syncDocumentBundle((int)$pendingDocId, true);
-                } catch (\Throwable $e) {
-                    Log::warning("Retry pending sync for doc {$pendingDocId} failed: " . $e->getMessage());
+        if (!empty($pending) && is_array($pending) && Cache::add('pending_google_sync_retry_lock', true, 60)) {
+            $pendingIds = array_keys($pending);
+            $retryFn = function () use ($pendingIds) {
+                foreach ($pendingIds as $pendingDocId) {
+                    try {
+                        self::syncDocumentBundle((int)$pendingDocId, true);
+                    } catch (\Throwable $e) {
+                        Log::warning("Retry pending sync for doc {$pendingDocId} failed: " . $e->getMessage());
+                    }
                 }
+            };
+            if (function_exists('defer')) {
+                defer($retryFn);
             }
         }
 

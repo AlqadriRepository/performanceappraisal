@@ -585,12 +585,13 @@ class DashboardController extends Controller
                 $calcSection = !empty($sectionScores) 
                     ? $this->calcService->calculate($kodeFormDoc, $sectionScores) 
                     : ['grand_total' => 0.00];
-                $sScore = $calcSection['grand_total'] > 0
-                    ? $calcSection['grand_total']
-                    : ((!$isSelfDoc && !empty($doc['total_nilai']) && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])) ? ($doc['total_nilai'] ?? 0) : 0);
-                $isEvaluatedBySection = ($calcSection['grand_total'] > 0) || $hasShSign || (!$isSelfDoc && !empty($doc['total_nilai']) && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']));
+                $secOwnScore = (float)($calcSection['grand_total'] ?? 0);
+                $sScore = $secOwnScore > 0
+                    ? $secOwnScore
+                    : ((!$isSelfDoc && $hasShSign && !empty($doc['total_nilai']) && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])) ? (float)$doc['total_nilai'] : 0.0);
+                $isEvaluatedBySection = ($secOwnScore > 0) || $hasShSign || (!$isSelfDoc && !empty($doc['total_nilai']) && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']));
                 $sectionGrade = '-';
-                if ($isEvaluatedBySection && $sScore > 0) {
+                if ($sScore > 0) {
                     $sectionGrade = $this->calcService->scoreToGrade($sScore);
                     $sectionTotalDinilai++;
                     if (!$isGol4UpDoc && isset($sectionGradeCounts[$sectionGrade])) {
@@ -1235,12 +1236,8 @@ class DashboardController extends Controller
                     ? in_array($status, ['menunggu_div_head', 'selesai'])
                     : ($isEvaluatedBySection || $isEvaluatedByForeman || in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']));
 
-                $rowGrade = ($dhGrade !== '-')
-                    ? $dhGrade
-                    : (($secGrade !== '-') ? $secGrade : (($foremanGrade !== '-') ? $foremanGrade : ($cleanGradeOrig ?? '-')));
-                $rowScore = ($dhScore > 0)
-                    ? number_format($dhScore, 2)
-                    : (($sScore > 0) ? number_format((float)$sScore, 2) : (($fScore > 0) ? number_format((float)$fScore, 2) : '-'));
+                $rowGrade = ($dhScore > 0) ? $dhGrade : '-';
+                $rowScore = ($dhScore > 0) ? number_format($dhScore, 2) : '-';
 
                 $deptSubordinateRows[] = [
                     'nrp' => $nrp,
@@ -1862,23 +1859,13 @@ class DashboardController extends Controller
                     $badgeClass = 'bg-slate-100 text-slate-600 border-slate-200';
                 }
 
-                $rowScore = '-';
-                if ($isFinalizedByDiv && $divScoreVal > 0) {
-                    $rowScore = number_format((float)$divScoreVal, 2);
-                } elseif ($dScore > 0 && $isEvaluatedByDept) {
-                    $rowScore = number_format((float)$dScore, 2);
-                } elseif ($sScore > 0 && $isEvaluatedBySec) {
-                    $rowScore = number_format((float)$sScore, 2);
-                }
-
-                $rowGrade = '-';
-                if ($isFinalizedByDiv && $finalGrade !== '-') {
-                    $rowGrade = $finalGrade;
-                } elseif ($isEvaluatedByDept && $deptGrade !== '-') {
-                    $rowGrade = $deptGrade;
-                } elseif ($isEvaluatedBySec && $secGrade !== '-') {
-                    $rowGrade = $secGrade;
-                }
+                $divOwnScore = ((float)($calcDiv['grand_total'] ?? 0) > 0)
+                    ? (float)$calcDiv['grand_total']
+                    : ($isFinalizedByDiv ? (float)($doc['total_nilai'] ?? 0) : 0.0);
+                $rowScore = ($divOwnScore > 0) ? number_format($divOwnScore, 2) : '-';
+                $rowGrade = ($divOwnScore > 0)
+                    ? ($finalGrade !== '-' ? $finalGrade : $this->calcService->scoreToGrade($divOwnScore))
+                    : '-';
 
                 $rawTglMasuk = trim((string)($k['tgl_masuk'] ?? ''));
                 $fmtTglMasuk = ($rawTglMasuk && $rawTglMasuk !== '-' && strtotime($rawTglMasuk) !== false)
