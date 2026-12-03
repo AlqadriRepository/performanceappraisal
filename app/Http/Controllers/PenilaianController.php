@@ -10493,7 +10493,7 @@ class PenilaianController extends Controller
             // 4. NILAI PK DIV (Division Head: sama dengan PK MANDIRI; hanya tampil untuk Division Head / Admin / Superadmin / HR)
             $pkDiv = '-';
             $canSeeDivStage = $user->isAdmin() || $user->isSuperadmin() || $user->isHr() || $user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head']);
-            if ($isSecretaryEmp || !$canSeeDivStage) {
+            if (!$canSeeDivStage) {
                 $pkDiv = '-';
             } elseif ($isDivHeadSelf) {
                 $pkDiv = $pkMandiri;
@@ -10524,9 +10524,7 @@ class PenilaianController extends Controller
 
             // 5. NILAI PK FINAL (Secretary: '-'; Division Head / Penilai Terakhir atau status selesai: nilai final tanpa menghapus PK MANDIRI & PK DIV)
             $pkFinal = '-';
-            if ($isSecretaryEmp) {
-                $pkFinal = '-';
-            } elseif ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
+            if ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
                 $pkFinal = $pkDiv;
             } elseif ($user->isDepartmentHead() || in_array(strtolower($user->role ?? ''), ['dept_head', 'department_head'])) {
                 $pkFinal = ($status === 'selesai') ? ($pkDiv !== '-' ? $pkDiv : $pkDept) : '-';
