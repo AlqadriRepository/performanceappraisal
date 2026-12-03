@@ -216,10 +216,9 @@ class PenilaianController extends Controller
                     $isEvaluated = $isEvaluatedByDept;
 
                     if ($isEvaluatedByDept) {
-                        $docking = trim((string)($doc['docking_final'] ?? ''));
                         $deptGradeRow = ($deptScoreVal > 0)
                             ? $this->calcService->scoreToGrade((float)$deptScoreVal)
-                            : ($docking !== '' ? $docking : ($doc['grade_original'] ?? 'K'));
+                            : ($doc['grade_original'] ?? 'K');
                         $deptScoreRow = number_format((float)$deptScoreVal, 2);
                     }
                 }
@@ -235,7 +234,7 @@ class PenilaianController extends Controller
                 $docking = trim((string)($doc['docking_final'] ?? ''));
                 $grade = ((float)$score > 0)
                     ? $this->calcService->scoreToGrade((float)$score)
-                    : (($isDeptOrDivHead && $docking !== '') ? $docking : ($doc['grade_original'] ?? 'K'));
+                    : (($isDivHeadUser && $docking !== '') ? $docking : ($doc['grade_original'] ?? 'K'));
                 $totalPoin += (float)$score;
                 if (isset($actualCounts[$grade])) {
                     $actualCounts[$grade]++;
@@ -271,7 +270,7 @@ class PenilaianController extends Controller
                 $ttd = $ttdByDoc[$docId] ?? null;
                 $tglPenilaian = $ttd['tgl_ttd'] ?? $doc['updated_at'] ?? $doc['created_at'] ?? '-';
 
-                $hasManMgt = in_array($kodeForm, ['07-003', '07-004', '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-SECRETARY', '07-006-DIRECT']);
+                $hasManMgt = isset($calc['groups']['man_management']) || in_array($kodeForm, ['07-003', '07-004', '07-006-KARYAWAN', '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-SECRETARY', '07-006-DIRECT']);
 
                 $hasilKerjaVal = isset($calc['groups']['hasil_kerja']['weighted_score'])
                     ? number_format((float)$calc['groups']['hasil_kerja']['weighted_score'], 2)
@@ -10199,6 +10198,10 @@ class PenilaianController extends Controller
                     } elseif ($filterAtasan === 'foreman') {
                         $grade = $cleanGradeOrig
                             ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : ($cleanDocTotal !== null ? $this->calcService->scoreToGrade($cleanDocTotal) : '-'));
+                    } elseif ($user->isDepartmentHead() || $user->isSectionHead() || $user->isForeman() || $user->isSecretary()) {
+                        $grade = ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : null)
+                            ?? $cleanGradeOrig
+                            ?? ($cleanDocTotal !== null ? $this->calcService->scoreToGrade($cleanDocTotal) : '-');
                     } else {
                         $grade = $cleanDockingFinal
                             ?? $cleanGradeOrig
@@ -10425,9 +10428,10 @@ class PenilaianController extends Controller
                 }
             }
 
-            // 4. NILAI PK DIV (Division Head: sama dengan PK MANDIRI; Secretary: '-'; Karyawan lain: saat selesai oleh Division Head)
+            // 4. NILAI PK DIV (Division Head: sama dengan PK MANDIRI; hanya tampil untuk Division Head / Admin / Superadmin / HR)
             $pkDiv = '-';
-            if ($isSecretaryEmp) {
+            $canSeeDivStage = $user->isAdmin() || $user->isSuperadmin() || $user->isHr() || $user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head']);
+            if ($isSecretaryEmp || !$canSeeDivStage) {
                 $pkDiv = '-';
             } elseif ($isDivHeadSelf) {
                 $pkDiv = $pkMandiri;

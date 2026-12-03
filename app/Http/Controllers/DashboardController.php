@@ -207,7 +207,7 @@ class DashboardController extends Controller
                     ? $this->calcService->calculate($doc['kode_form'] ?? '07-001', $foremanScores) 
                     : ['grand_total' => 0.00];
 
-                $score = !empty($doc['total_nilai']) ? (float)$doc['total_nilai'] : (float)$calc['grand_total'];
+                $score = ($calc['grand_total'] > 0) ? (float)$calc['grand_total'] : (!empty($doc['total_nilai']) ? (float)$doc['total_nilai'] : 0.00);
 
                 $isSelf = (strcasecmp($nrp, $user->nrp) === 0);
                 $isForemanKjAbove5 = $isSelf && PenilaianController::isForemanAboveKj5($k, $doc['kode_form'] ?? null);
@@ -1078,14 +1078,10 @@ class DashboardController extends Controller
                     }
                 }
 
-                // Final grade: prioritize Division Head / Docking Final (when selesai), then Dept Head, then Section Head / Foreman
-                $cleanDocking = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') ? $doc['docking_final'] : null;
+                // Final grade for Department Head dashboard: capped at Department Head stage (never Div Head / Div docking)
                 $cleanGradeOrig = (!empty($doc['grade_original']) && $doc['grade_original'] !== '-') ? $doc['grade_original'] : null;
-                $finalGrade = ($status === 'selesai' ? ($cleanDocking ?? ($divGradeDh !== '-' ? $divGradeDh : null)) : null)
-                    ?? ($dhGrade !== '-' ? $dhGrade : null)
-                    ?? $cleanDocking
-                    ?? $cleanGradeOrig
-                    ?? ($secGrade !== '-' ? $secGrade : ($foremanGrade !== '-' ? $foremanGrade : '-'));
+                $finalGrade = ($dhGrade !== '-' ? $dhGrade : null)
+                    ?? ($secGrade !== '-' ? $secGrade : ($foremanGrade !== '-' ? $foremanGrade : ($cleanGradeOrig ?? '-')));
                 if (!$isQuotaExempt && $finalGrade !== '-' && isset($deptFinalGradeCounts[$finalGrade])) {
                     $deptFinalGradeCounts[$finalGrade]++;
                 }
@@ -1239,16 +1235,12 @@ class DashboardController extends Controller
                     ? in_array($status, ['menunggu_div_head', 'selesai'])
                     : ($isEvaluatedBySection || $isEvaluatedByForeman || in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']));
 
-                $rowGrade = ($status === 'selesai' && $divGradeDh !== '-')
-                    ? ($cleanDocking ?? $divGradeDh)
-                    : (($dhGrade !== '-')
-                        ? $dhGrade
-                        : (($secGrade !== '-') ? $secGrade : (($foremanGrade !== '-') ? $foremanGrade : ($cleanDocking ?? $cleanGradeOrig ?? '-'))));
-                $rowScore = ($status === 'selesai' && $divScoreDh > 0)
-                    ? number_format($divScoreDh, 2)
-                    : (($dhScore > 0)
-                        ? number_format($dhScore, 2)
-                        : (($sScore > 0) ? number_format((float)$sScore, 2) : (($fScore > 0) ? number_format((float)$fScore, 2) : '-')));
+                $rowGrade = ($dhGrade !== '-')
+                    ? $dhGrade
+                    : (($secGrade !== '-') ? $secGrade : (($foremanGrade !== '-') ? $foremanGrade : ($cleanGradeOrig ?? '-')));
+                $rowScore = ($dhScore > 0)
+                    ? number_format($dhScore, 2)
+                    : (($sScore > 0) ? number_format((float)$sScore, 2) : (($fScore > 0) ? number_format((float)$fScore, 2) : '-'));
 
                 $deptSubordinateRows[] = [
                     'nrp' => $nrp,

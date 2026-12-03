@@ -137,11 +137,22 @@ class HasilInputController extends Controller
 
             $scores = [];
             if ($docId && isset($nilaiByDoc[$docId])) {
-                $scores = $nilaiByDoc[$docId]['div_head']
-                    ?? $nilaiByDoc[$docId]['dept_head']
-                    ?? $nilaiByDoc[$docId]['section_head']
-                    ?? $nilaiByDoc[$docId]['foreman']
-                    ?? [];
+                if ($user->isForeman()) {
+                    $scores = $nilaiByDoc[$docId]['foreman'] ?? [];
+                } elseif ($user->isSectionHead()) {
+                    $scores = $nilaiByDoc[$docId]['section_head'] ?? $nilaiByDoc[$docId]['foreman'] ?? [];
+                } elseif ($user->isDepartmentHead()) {
+                    $scores = $nilaiByDoc[$docId]['dept_head']
+                        ?? $nilaiByDoc[$docId]['section_head']
+                        ?? $nilaiByDoc[$docId]['foreman']
+                        ?? [];
+                } else {
+                    $scores = $nilaiByDoc[$docId]['div_head']
+                        ?? $nilaiByDoc[$docId]['dept_head']
+                        ?? $nilaiByDoc[$docId]['section_head']
+                        ?? $nilaiByDoc[$docId]['foreman']
+                        ?? [];
+                }
             }
 
             $calc = $this->calcService->calculate($kodeForm, $scores);
@@ -156,7 +167,7 @@ class HasilInputController extends Controller
                 $catatan = $doc['catatan_atasan'];
             }
 
-            $hasManMgt = in_array($kodeForm, ['07-003', '07-004', '07-006-SH', '07-006-DH', '07-006-DIV']);
+            $hasManMgt = isset($calc['groups']['man_management']) || in_array($kodeForm, ['07-003', '07-004', '07-006-KARYAWAN', '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-SECRETARY', '07-006-DIRECT']);
             $manMgtVal = $hasManMgt ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
 
             $rows[] = [
@@ -279,7 +290,7 @@ class HasilInputController extends Controller
                     $catatan = $doc['catatan_atasan'];
                 }
 
-                $hasManMgt = in_array($kodeForm, ['07-003', '07-004', '07-006-SH', '07-006-DH', '07-006-DIV']);
+                $hasManMgt = isset($calc['groups']['man_management']) || in_array($kodeForm, ['07-003', '07-004', '07-006-KARYAWAN', '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-SECRETARY', '07-006-DIRECT']);
                 $manMgtScore = $hasManMgt 
                     ? number_format($calc['groups']['man_management']['weighted_score'] ?? 0.00, 2)
                     : '-';
