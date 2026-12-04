@@ -6996,21 +6996,19 @@ class PenilaianController extends Controller
             return strnatcasecmp((string)$a['nrp'], (string)$b['nrp']);
         });
 
-        // Default notification if no pending in seeded data
-        if (!$latestPending && count($rows) > 0) {
-            foreach ($rows as $r) {
-                if ($r['status'] === 'Menunggu' && $r['nilai_foreman'] !== '-') {
-                    $latestPending = $r;
-                    break;
-                }
-            }
-            if (!$latestPending) {
-                $latestPending = $rows[0];
+        // Only pick latestPending from truly actionable rows for Section Head
+        $isSecActionable = fn($r) => in_array($r['status_raw'] ?? '', ['menunggu_section_head', 'revisi'], true)
+            || (!empty($r['is_self']) && !in_array($r['status_raw'] ?? '', ['menunggu_dept_head', 'menunggu_div_head', 'selesai'], true));
+        $latestPending = null;
+        foreach ($rows as $r) {
+            if ($isSecActionable($r)) {
+                $latestPending = $r;
+                break;
             }
         }
 
         $countAll = count($rows);
-        $countSiap = count(array_filter($rows, fn($r) => $r['status_raw'] === 'menunggu_section_head'));
+        $countSiap = count(array_filter($rows, $isSecActionable));
         $countProses = count(array_filter($rows, fn($r) => in_array($r['status_raw'], ['menunggu_foreman', 'draft', 'belum_ada'])));
         $countSelesai = count(array_filter($rows, fn($r) => in_array($r['status_raw'], ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])));
 
@@ -7592,15 +7590,14 @@ class PenilaianController extends Controller
             return strnatcasecmp((string)$a['nrp'], (string)$b['nrp']);
         });
 
-        if (!$latestPending && count($rows) > 0) {
-            foreach ($rows as $r) {
-                if ($r['status_raw'] === 'menunggu_dept_head' || (!empty($r['can_evaluate_dept']) && empty($r['is_done']))) {
-                    $latestPending = $r;
-                    break;
-                }
-            }
-            if (!$latestPending) {
-                $latestPending = $rows[0];
+        $isDeptActionable = fn($r) => in_array($r['status_raw'] ?? '', ['menunggu_dept_head', 'revisi'], true)
+            || (!empty($r['can_evaluate_dept']) && empty($r['is_done']))
+            || (!empty($r['is_self']) && !in_array($r['status_raw'] ?? '', ['menunggu_div_head', 'selesai'], true));
+        $latestPending = null;
+        foreach ($rows as $r) {
+            if ($isDeptActionable($r)) {
+                $latestPending = $r;
+                break;
             }
         }
 
@@ -7614,7 +7611,7 @@ class PenilaianController extends Controller
         $isDeptWithoutForeman = !$hasAnyForeman;
 
         $countAll = count($rows);
-        $countSiap = count(array_filter($rows, fn($r) => $r['status_raw'] === 'menunggu_dept_head' || (!empty($r['can_evaluate_dept']) && empty($r['is_done'])) || (!empty($r['is_self']) && !in_array($r['status_raw'], ['menunggu_div_head', 'selesai']))));
+        $countSiap = count(array_filter($rows, $isDeptActionable));
         $countSelesai = count(array_filter($rows, fn($r) => in_array($r['status_raw'], ['menunggu_div_head', 'selesai']) || !empty($r['has_dept_sign'])));
         $countMenunggu = $countSiap;
         $countDinilai = $countSelesai;
@@ -8053,10 +8050,6 @@ class PenilaianController extends Controller
             }
         }
 
-        if (!$latestPending && count($rows) > 0) {
-            $latestPending = $rows[0];
-        }
-
         // Urutkan baris: baris yang memiliki aksi Nilai (siap dinilai / disahkan Div Head) paling atas
         usort($rows, function ($a, $b) {
             $aActionable = !empty($a['can_evaluate_div']) || !empty($a['is_waiting_div']);
@@ -8093,6 +8086,14 @@ class PenilaianController extends Controller
 
             return strnatcasecmp((string)$a['nrp'], (string)$b['nrp']);
         });
+
+        $latestPending = null;
+        foreach ($rows as $r) {
+            if (!empty($r['is_waiting_div']) || !empty($r['can_evaluate_div'])) {
+                $latestPending = $r;
+                break;
+            }
+        }
 
         $countAll = count($rows);
         $countSiap = count(array_filter($rows, fn($r) => !empty($r['is_waiting_div'])));
@@ -10522,18 +10523,25 @@ class PenilaianController extends Controller
                 }
             }
 
-            // 5. NILAI PK FINAL (Secretary: '-'; Division Head / Penilai Terakhir atau status selesai: nilai final tanpa menghapus PK MANDIRI & PK DIV)
+            // 5. NILAI PK FINAL:
+            // - Admin / Super Admin / HR: '-' selama belum selesai disubmit oleh Division Head (status === 'selesai')
+            // - Masing-masing role penilai: mengikuti nilai tahap terakhir yang menjadi tanggung jawab role tersebut (jika sudah disubmit)
             $pkFinal = '-';
-            if ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
-                $pkFinal = $pkDiv;
-            } elseif ($user->isDepartmentHead() || in_array(strtolower($user->role ?? ''), ['dept_head', 'department_head'])) {
-                $pkFinal = ($status === 'selesai') ? ($pkDiv !== '-' ? $pkDiv : $pkDept) : '-';
-            } elseif ($isDivHeadSelf && ($status === 'selesai' || $pkDiv !== '-')) {
-                $pkFinal = $pkDiv;
+            $userRoleLower = strtolower($user->role ?? '');
+            if ($user->isDivisionHead() || in_array($userRoleLower, ['div_head', 'division_head'], true)) {
+                $pkFinal = ($status === 'selesai') ? $pkDiv : '-';
+            } elseif ($user->isDepartmentHead() || in_array($userRoleLower, ['dept_head', 'department_head'], true)) {
+                $pkFinal = in_array($status, ['menunggu_div_head', 'selesai'], true) ? $pkDept : '-';
+            } elseif ($user->isSectionHead() || in_array($userRoleLower, ['section_head', 'section', 'sechead'], true)) {
+                $pkFinal = in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'], true) ? $pkSection : '-';
+            } elseif ($user->isForeman() || in_array($userRoleLower, ['foreman', 'ketua'], true)) {
+                $pkFinal = !in_array($status, ['belum_ada', 'draft', 'menunggu_foreman'], true) ? $pkForeman : '-';
+            } elseif ($user->isSecretary()) {
+                $pkFinal = in_array($status, ['menunggu_div_head', 'selesai'], true) ? $pkMandiri : '-';
             } elseif ($status === 'selesai') {
                 $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
                     ? $doc['docking_final']
-                    : ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : (!empty($doc['grade_original']) ? $doc['grade_original'] : '-')));
+                    : ($pkDiv !== '-' ? $pkDiv : (!empty($doc['grade_original']) ? $doc['grade_original'] : '-'));
             }
 
             // PK Original (dipertahankan untuk backward compatibility)
