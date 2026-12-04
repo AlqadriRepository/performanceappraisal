@@ -2089,7 +2089,7 @@ class GoogleSyncService
             }
 
             $pkDiv = '-';
-            if ($isSecretaryEmp) {
+            if ($scope === 'secretary') {
                 $pkDiv = '-';
             } elseif ($isDivHeadSelf) {
                 $pkDiv = $pkMandiri;
@@ -2107,8 +2107,8 @@ class GoogleSyncService
             }
 
             $pkFinal = '-';
-            if ($isSecretaryEmp) {
-                $pkFinal = '-';
+            if ($scope === 'secretary') {
+                $pkFinal = ($status === 'selesai' || !empty($doc->total_nilai)) ? $pkMandiri : '-';
             } elseif ($isDivHeadSelf && ($status === 'selesai' || $pkDiv !== '-')) {
                 $pkFinal = $pkDiv;
             } elseif ($status === 'selesai') {
