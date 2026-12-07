@@ -1760,7 +1760,7 @@ class GoogleSyncService
                             'updated_at' => now()->toDateTimeString(),
                         ]);
                         if ($syncDokumenSheet) {
-                            self::syncDocumentBundle($dokumenId, false);
+                            self::syncDocumentBundle($dokumenId, true);
                         }
                     }
                     $pendingDrive = Cache::get('pending_google_drive_docs', []);
@@ -2842,16 +2842,26 @@ class GoogleSyncService
      */
     public static function syncOperationalIfStale(): void
     {
-        // Retry any failed document bundle syncs asynchronously (never block GET page loads)
+        // Retry any failed document bundle syncs & Drive PDF uploads asynchronously (never block GET page loads)
         $pending = Cache::get('pending_google_sync_docs', []);
-        if (!empty($pending) && is_array($pending) && Cache::add('pending_google_sync_retry_lock', true, 60)) {
-            $pendingIds = array_keys($pending);
-            $retryFn = function () use ($pendingIds) {
+        $pendingDrive = Cache::get('pending_google_drive_docs', []);
+        if ((!empty($pending) || !empty($pendingDrive)) && Cache::add('pending_google_sync_retry_lock', true, 60)) {
+            $pendingIds = is_array($pending) ? array_keys($pending) : [];
+            $pendingDriveItems = is_array($pendingDrive) ? $pendingDrive : [];
+            $retryFn = function () use ($pendingIds, $pendingDriveItems) {
                 foreach ($pendingIds as $pendingDocId) {
                     try {
                         self::syncDocumentBundle((int)$pendingDocId, true);
                     } catch (\Throwable $e) {
                         Log::warning("Retry pending sync for doc {$pendingDocId} failed: " . $e->getMessage());
+                    }
+                }
+                foreach ($pendingDriveItems as $pendingDocId => $meta) {
+                    try {
+                        $stage = is_array($meta) ? ($meta['stage_folder'] ?? null) : null;
+                        self::uploadPdfToDrive((int)$pendingDocId, null, $stage, true);
+                    } catch (\Throwable $e) {
+                        Log::warning("Retry pending Drive upload for doc {$pendingDocId} failed: " . $e->getMessage());
                     }
                 }
             };
