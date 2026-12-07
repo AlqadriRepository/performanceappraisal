@@ -210,6 +210,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/penilaian/nrp/{nrp}', [PenilaianController::class, 'byNrp'])->name('penilaian.byNrp');
     Route::post('/penilaian/buka', [PenilaianController::class, 'bukaByNrp'])->name('penilaian.buka');
     Route::get('/api/karyawan-lookup', [PenilaianController::class, 'apiLookupKaryawan'])->name('api.karyawan.lookup');
+    Route::get('/api/data-version', fn () => response()->json([
+        'version' => (string)\Illuminate\Support\Facades\Cache::get('pa_data_version', 'init'),
+    ]))->name('api.dataVersion');
     Route::post('/dokumen/{id}/simpan-draft', [PenilaianController::class, 'saveDraft'])->name('penilaian.saveDraft');
     Route::post('/dokumen/{id}/simpan-indikator', [PenilaianController::class, 'simpanIndikator'])->name('penilaian.simpanIndikator');
     Route::post('/dokumen/{id}/ttd', [PenilaianController::class, 'sign'])->name('penilaian.sign');

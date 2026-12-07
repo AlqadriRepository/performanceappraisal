@@ -225,37 +225,81 @@
                     <tr class="bg-slate-100 text-slate-700 font-bold text-[11px] uppercase tracking-wider">
                         <th class="py-2.5 px-3 border border-slate-300 text-center w-10 whitespace-nowrap">No</th>
                         <th class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">Departemen</th>
-                        <th class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Target</th>
-                        <th class="py-2.5 px-3 border border-slate-300 text-center text-emerald-800 whitespace-nowrap">Sudah Dinilai</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Total Karyawan</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">Div. Head Dikecualikan</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Target PK DEPT</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center text-emerald-800 whitespace-nowrap">Sudah Dinilai (PK DEPT)</th>
                         <th class="py-2.5 px-3 border border-slate-300 text-center text-amber-800 whitespace-nowrap">Belum Dinilai</th>
-                        <th class="py-2.5 px-3 border border-slate-300 text-right whitespace-nowrap w-48">Progress</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-right whitespace-nowrap w-40">Progress PK DEPT (%)</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center text-indigo-800 whitespace-nowrap">Dinilai Division Head</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-right whitespace-nowrap w-44">Progress Division Head (%)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse($aktivitasDivisi as $idx => $div)
+                    @forelse(($aktivitasDepartemen ?? []) as $idx => $deptRow)
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="py-2 px-3 border border-slate-300 text-center text-slate-500 font-mono">{{ $idx + 1 }}</td>
-                        <td class="py-2 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $div['kode'] }}</td>
-                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-slate-800 whitespace-nowrap">{{ $div['target'] }} org</td>
-                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-emerald-700 whitespace-nowrap">{{ $div['dinilai'] }} org</td>
-                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-amber-700 whitespace-nowrap">{{ $div['belum'] ?? max(0, $div['target'] - $div['dinilai']) }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $deptRow['departemen'] }}</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-medium text-slate-700 whitespace-nowrap">{{ $deptRow['total_karyawan'] }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-medium text-slate-500 whitespace-nowrap">{{ $deptRow['div_head_dikecualikan'] }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-slate-800 whitespace-nowrap">{{ $deptRow['target'] }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-emerald-700 whitespace-nowrap">{{ $deptRow['dinilai'] }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-amber-700 whitespace-nowrap">{{ $deptRow['belum'] }} org</td>
                         <td class="py-2 px-3 border border-slate-300 whitespace-nowrap">
                             <div class="flex items-center justify-end gap-2">
-                                <div class="w-24 bg-slate-200 h-2 rounded-none overflow-hidden">
-                                    <div class="bg-blue-500 h-2" style="width: {{ min(100, (int)$div['persentase']) }}%"></div>
+                                <div class="w-20 bg-slate-200 h-2 rounded-none overflow-hidden">
+                                    <div class="bg-blue-500 h-2" style="width: {{ min(100, (float)$deptRow['persentase']) }}%"></div>
                                 </div>
-                                <span class="font-black text-slate-900 w-10 text-right">{{ $div['persentase'] }}%</span>
+                                <span class="font-black text-slate-900 w-12 text-right">{{ number_format((float)$deptRow['persentase'], 1) }}%</span>
+                            </div>
+                        </td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-indigo-700 whitespace-nowrap">{{ $deptRow['dinilai_div_head'] ?? 0 }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-2">
+                                <div class="w-20 bg-slate-200 h-2 rounded-none overflow-hidden">
+                                    <div class="bg-indigo-600 h-2" style="width: {{ min(100, (float)($deptRow['persentase_div_head'] ?? 0)) }}%"></div>
+                                </div>
+                                <span class="font-black text-slate-900 w-12 text-right">{{ number_format((float)($deptRow['persentase_div_head'] ?? 0), 1) }}%</span>
                             </div>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="py-6 px-3.5 border border-slate-300 text-center text-slate-400 font-medium">
+                        <td colspan="10" class="py-6 px-3.5 border border-slate-300 text-center text-slate-400 font-medium">
                             Belum ada data aktivitas departemen (Data Karyawan Kosong)
                         </td>
                     </tr>
                     @endforelse
                 </tbody>
+                @if(!empty($aktivitasDepartemenTotal))
+                <tfoot>
+                    <tr class="bg-slate-200/80 text-slate-900 font-black text-xs border-t-2 border-slate-400">
+                        <td colspan="2" class="py-2.5 px-3 border border-slate-300 uppercase tracking-wider">TOTAL KESELURUHAN</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">{{ $aktivitasDepartemenTotal['total_karyawan'] }} org</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">{{ $aktivitasDepartemenTotal['div_head_dikecualikan'] }} org</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">{{ $aktivitasDepartemenTotal['target'] }} org</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center text-emerald-800 whitespace-nowrap">{{ $aktivitasDepartemenTotal['dinilai'] }} org</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center text-amber-800 whitespace-nowrap">{{ $aktivitasDepartemenTotal['belum'] }} org</td>
+                        <td class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-2">
+                                <div class="w-20 bg-slate-300 h-2 rounded-none overflow-hidden">
+                                    <div class="bg-emerald-600 h-2" style="width: {{ min(100, (float)$aktivitasDepartemenTotal['persentase']) }}%"></div>
+                                </div>
+                                <span class="font-black text-slate-900 w-12 text-right">{{ number_format((float)$aktivitasDepartemenTotal['persentase'], 1) }}%</span>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center text-indigo-800 whitespace-nowrap">{{ $aktivitasDepartemenTotal['dinilai_div_head'] ?? 0 }} org</td>
+                        <td class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-2">
+                                <div class="w-20 bg-slate-300 h-2 rounded-none overflow-hidden">
+                                    <div class="bg-indigo-700 h-2" style="width: {{ min(100, (float)($aktivitasDepartemenTotal['persentase_div_head'] ?? 0)) }}%"></div>
+                                </div>
+                                <span class="font-black text-slate-900 w-12 text-right">{{ number_format((float)($aktivitasDepartemenTotal['persentase_div_head'] ?? 0), 1) }}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tfoot>
+                @endif
             </table>
         </div>
     </div>

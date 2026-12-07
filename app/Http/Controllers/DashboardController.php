@@ -2916,6 +2916,8 @@ class DashboardController extends Controller
         $foremanActualKjSummary = $foremanActualKjSummary ?? ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0];
         $totalTargetForeman = $totalTargetForeman ?? count($foremanSubordinates);
 
+        [$aktivitasDepartemen, $aktivitasDepartemenTotal] = AdminController::buildAktivitasDepartemenPkDept($allKaryawan, $docsByNrp);
+
         return view('dashboard.index', compact(
             'user', 
             'stats', 
@@ -3044,6 +3046,8 @@ class DashboardController extends Controller
             'adminStats',
             'adminHierarchy',
             'aktivitasDivisi',
+            'aktivitasDepartemen',
+            'aktivitasDepartemenTotal',
             'totalPenilaianCompany',
             'totalTargetCompany7',
             'adminTargetDivRows',

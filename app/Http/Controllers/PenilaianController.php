@@ -5020,12 +5020,7 @@ class PenilaianController extends Controller
         });
 
         // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect draft changes
-        $this->repository->clearCache('dokumen');
-        $this->repository->clearCache('nilai');
-        $this->repository->clearCache('indikator');
-        Cache::forget("sheet_all_dokumen");
-        Cache::forget("sheet_all_nilai");
-        Cache::forget("sheet_all_indikator");
+        $this->invalidateAppraisalCaches((int)$id);
 
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
@@ -5462,14 +5457,7 @@ class PenilaianController extends Controller
         }
 
         // Clear all caches on sign
-        $this->repository->clearCache('dokumen');
-        $this->repository->clearCache('tanda_tangan');
-        $this->repository->clearCache('nilai');
-        $this->repository->clearCache('indikator');
-        Cache::forget("sheet_all_dokumen");
-        Cache::forget("sheet_all_tanda_tangan");
-        Cache::forget("sheet_all_nilai");
-        Cache::forget("sheet_all_indikator");
+        $this->invalidateAppraisalCaches((int)$id);
 
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
@@ -5652,23 +5640,8 @@ class PenilaianController extends Controller
             }
         }
 
-        // Instantly clear all cache keys
-        $this->repository->clearCache('dokumen');
-        $this->repository->clearCache('tanda_tangan');
-        $this->repository->clearCache('nilai');
-        $this->repository->clearCache('indikator');
-        Cache::forget("sheet_all_dokumen");
-        Cache::forget("sheet_all_tanda_tangan");
-        Cache::forget("sheet_all_nilai");
-        Cache::forget("sheet_all_indikator");
-
-        // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect draft changes
-        $this->repository->clearCache('dokumen');
-        $this->repository->clearCache('nilai');
-        $this->repository->clearCache('indikator');
-        Cache::forget("sheet_all_dokumen");
-        Cache::forget("sheet_all_nilai");
-        Cache::forget("sheet_all_indikator");
+        // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect revision changes
+        $this->invalidateAppraisalCaches((int)$id);
 
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
@@ -5866,12 +5839,7 @@ class PenilaianController extends Controller
         ]);
 
         // Clear caches so Dashboard/Laporan/Riwayat/Form immediately reflect draft changes
-        $this->repository->clearCache('dokumen');
-        $this->repository->clearCache('nilai');
-        $this->repository->clearCache('indikator');
-        Cache::forget("sheet_all_dokumen");
-        Cache::forget("sheet_all_nilai");
-        Cache::forget("sheet_all_indikator");
+        $this->invalidateAppraisalCaches((int)$id);
 
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
@@ -11864,6 +11832,24 @@ class PenilaianController extends Controller
             'Content-Type' => 'application/zip',
             'Cache-Control' => 'max-age=0',
         ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Hapus seluruh cache penilaian dan perbarui versi data untuk auto-refresh lintas-browser.
+     */
+    protected function invalidateAppraisalCaches(int $dokumenId = 0): void
+    {
+        $this->repository->clearCache('dokumen');
+        $this->repository->clearCache('tanda_tangan');
+        $this->repository->clearCache('nilai');
+        $this->repository->clearCache('indikator');
+        Cache::forget('sheet_all_dokumen');
+        Cache::forget('sheet_all_tanda_tangan');
+        Cache::forget('sheet_all_nilai');
+        Cache::forget('sheet_all_indikator');
+        Cache::forget('revisi_filter_options');
+        Cache::forget('dashboard_targetdivision_built');
+        Cache::put('pa_data_version', (string)microtime(true) . '_' . $dokumenId, 86400);
     }
 }
 

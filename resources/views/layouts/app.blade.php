@@ -1280,6 +1280,23 @@
         @if(session('success'))
           if (window.paNotifyUpdate) window.paNotifyUpdate();
         @endif
+
+        // Cross-browser lightweight version polling (15s) on Dashboard/Laporan/Riwayat/Data Penilaian
+        if (isListOrDash && !isFormPage) {
+          var knownDataVersion = @json((string)\Illuminate\Support\Facades\Cache::get('pa_data_version', 'init'));
+          setInterval(function() {
+            if (document.visibilityState !== 'visible') return;
+            fetch('/api/data-version', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' })
+              .then(function(r) { return r.ok ? r.json() : null; })
+              .then(function(d) {
+                if (d && d.version && d.version !== knownDataVersion) {
+                  knownDataVersion = d.version;
+                  window.location.reload();
+                }
+              })
+              .catch(function() {});
+          }, 15000);
+        }
       })();
 
       document.addEventListener('click', function(e) {

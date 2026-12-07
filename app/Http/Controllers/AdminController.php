@@ -40,6 +40,22 @@ class AdminController extends Controller
         $allDocs = \Illuminate\Support\Facades\Schema::hasTable('dokumen')
             ? \Illuminate\Support\Facades\DB::table('dokumen')->get()->map(fn($r) => (array)$r)->toArray()
             : $this->repository->all('dokumen');
+
+        $deptNilaiCounts = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? \Illuminate\Support\Facades\DB::table('nilai')
+                ->where('level', 'dept_head')
+                ->select('dokumen_id', \Illuminate\Support\Facades\DB::raw('count(*) as c'))
+                ->groupBy('dokumen_id')
+                ->pluck('c', 'dokumen_id')
+                ->toArray()
+            : [];
+        $deptTtdDocIds = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? \Illuminate\Support\Facades\DB::table('tanda_tangan')
+                ->where('level', 'dept_head')
+                ->pluck('dokumen_id')
+                ->flip()
+                ->toArray()
+            : [];
         $karyawanByNrp = [];
         foreach ($allKaryawan as $k) {
             $nrp = trim((string)($k['nrp'] ?? ''));
@@ -145,15 +161,174 @@ class AdminController extends Controller
             ];
         }
 
+        [$aktivitasDepartemen, $aktivitasDepartemenTotal] = self::buildAktivitasDepartemenPkDept($allKaryawan, $docsByNrp);
+
         $totalPenilaianCompany = $gradeCounts;
 
         return view('dashboard.admin', compact(
             'user',
             'adminStats',
             'aktivitasDivisi',
+            'aktivitasDepartemen',
+            'aktivitasDepartemenTotal',
             'totalPenilaianCompany',
             'ringkasanDivisi'
         ));
+    }
+
+    /**
+     * Bangun data perbandingan Target PK DEPT vs Realisasi per Departemen (mengecualikan POSITION Division Head).
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<string, mixed>}
+     */
+    public static function buildAktivitasDepartemenPkDept(array $allKaryawan, array $docsByNrp): array
+    {
+        $karyawanByNrp = [];
+        foreach ($allKaryawan as $k) {
+            $nrp = trim((string)($k['nrp'] ?? ''));
+            if ($nrp !== '' && !isset($karyawanByNrp[$nrp])) {
+                $karyawanByNrp[$nrp] = $k;
+            }
+        }
+
+        $deptNilaiCounts = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? \Illuminate\Support\Facades\DB::table('nilai')
+                ->where('level', 'dept_head')
+                ->select('dokumen_id', \Illuminate\Support\Facades\DB::raw('count(*) as c'))
+                ->groupBy('dokumen_id')
+                ->pluck('c', 'dokumen_id')
+                ->toArray()
+            : [];
+        $deptTtdDocIds = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? \Illuminate\Support\Facades\DB::table('tanda_tangan')
+                ->where('level', 'dept_head')
+                ->pluck('dokumen_id')
+                ->flip()
+                ->toArray()
+            : [];
+        $divNilaiCounts = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? \Illuminate\Support\Facades\DB::table('nilai')
+                ->where('level', 'div_head')
+                ->select('dokumen_id', \Illuminate\Support\Facades\DB::raw('count(*) as c'))
+                ->groupBy('dokumen_id')
+                ->pluck('c', 'dokumen_id')
+                ->toArray()
+            : [];
+        $divTtdDocIds = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? \Illuminate\Support\Facades\DB::table('tanda_tangan')
+                ->where('level', 'div_head')
+                ->pluck('dokumen_id')
+                ->flip()
+                ->toArray()
+            : [];
+
+        $deptPkGroups = [];
+        foreach ($karyawanByNrp as $nrp => $k) {
+            $deptName = trim((string)($k['departemen'] ?? ''));
+            if ($deptName === '' || $deptName === '-') {
+                $deptName = 'Non-Departemen (Divisi Langsung)';
+            }
+            $posUpper = strtoupper(trim((string)($k['jabatan'] ?? ($k['position'] ?? ''))));
+            $isDivHeadPos = str_contains($posUpper, 'DIVISION HEAD');
+
+            if (!isset($deptPkGroups[$deptName])) {
+                $deptPkGroups[$deptName] = [
+                    'total_karyawan' => 0,
+                    'div_head_dikecualikan' => 0,
+                    'target' => 0,
+                    'dinilai' => 0,
+                    'belum' => 0,
+                    'dinilai_div_head' => 0,
+                ];
+            }
+            $deptPkGroups[$deptName]['total_karyawan']++;
+            if ($isDivHeadPos) {
+                $deptPkGroups[$deptName]['div_head_dikecualikan']++;
+                continue;
+            }
+            $deptPkGroups[$deptName]['target']++;
+
+            $doc = $docsByNrp[$nrp] ?? null;
+            $docId = $doc['id'] ?? null;
+            $st = strtolower(trim((string)($doc['status'] ?? '')));
+            $hasDeptSubmit = $docId
+                && isset($deptTtdDocIds[$docId])
+                && (($deptNilaiCounts[$docId] ?? 0) >= 16)
+                && !in_array($st, ['draft', 'menunggu_foreman', 'menunggu_section_head'], true);
+            $isSudahPkDept = in_array($st, ['menunggu_div_head', 'selesai', 'approved', 'disetujui', 'disetujui_hr'], true)
+                || $hasDeptSubmit;
+
+            if ($isSudahPkDept) {
+                $deptPkGroups[$deptName]['dinilai']++;
+            } else {
+                $deptPkGroups[$deptName]['belum']++;
+            }
+
+            $hasDivSubmit = $docId
+                && isset($divTtdDocIds[$docId])
+                && (($divNilaiCounts[$docId] ?? 0) >= 16)
+                && !in_array($st, ['draft', 'menunggu_foreman', 'menunggu_section_head', 'menunggu_dept_head'], true);
+            $isSudahDivHead = in_array($st, ['selesai', 'approved', 'disetujui', 'disetujui_hr'], true)
+                || $hasDivSubmit;
+            if ($isSudahDivHead) {
+                $deptPkGroups[$deptName]['dinilai_div_head']++;
+            }
+        }
+        uksort($deptPkGroups, function (string $a, string $b): int {
+            $isNonA = ($a === 'Non-Departemen (Divisi Langsung)');
+            $isNonB = ($b === 'Non-Departemen (Divisi Langsung)');
+            if ($isNonA !== $isNonB) {
+                return $isNonA ? 1 : -1;
+            }
+            return strcasecmp($a, $b);
+        });
+
+        $aktivitasDepartemen = [];
+        $deptTotalKaryawanAll = 0;
+        $deptTotalDivHeadEx = 0;
+        $deptTotalTarget = 0;
+        $deptTotalDinilai = 0;
+        $deptTotalBelum = 0;
+        $deptTotalDinilaiDivHead = 0;
+        foreach ($deptPkGroups as $deptName => $dStats) {
+            $tgt = $dStats['target'];
+            $dn = $dStats['dinilai'];
+            $blm = max(0, $tgt - $dn);
+            $pct = $tgt > 0 ? round(($dn / $tgt) * 100, 1) : 0.0;
+            $dnDiv = $dStats['dinilai_div_head'];
+            $pctDiv = $tgt > 0 ? round(($dnDiv / $tgt) * 100, 1) : 0.0;
+
+            $aktivitasDepartemen[] = [
+                'departemen' => $deptName,
+                'total_karyawan' => $dStats['total_karyawan'],
+                'div_head_dikecualikan' => $dStats['div_head_dikecualikan'],
+                'target' => $tgt,
+                'dinilai' => $dn,
+                'belum' => $blm,
+                'persentase' => $pct,
+                'dinilai_div_head' => $dnDiv,
+                'persentase_div_head' => $pctDiv,
+            ];
+
+            $deptTotalKaryawanAll += $dStats['total_karyawan'];
+            $deptTotalDivHeadEx += $dStats['div_head_dikecualikan'];
+            $deptTotalTarget += $tgt;
+            $deptTotalDinilai += $dn;
+            $deptTotalBelum += $blm;
+            $deptTotalDinilaiDivHead += $dnDiv;
+        }
+        $aktivitasDepartemenTotal = [
+            'total_karyawan' => $deptTotalKaryawanAll,
+            'div_head_dikecualikan' => $deptTotalDivHeadEx,
+            'target' => $deptTotalTarget,
+            'dinilai' => $deptTotalDinilai,
+            'belum' => $deptTotalBelum,
+            'persentase' => $deptTotalTarget > 0 ? round(($deptTotalDinilai / $deptTotalTarget) * 100, 1) : 0.0,
+            'dinilai_div_head' => $deptTotalDinilaiDivHead,
+            'persentase_div_head' => $deptTotalTarget > 0 ? round(($deptTotalDinilaiDivHead / $deptTotalTarget) * 100, 1) : 0.0,
+        ];
+
+        return [$aktivitasDepartemen, $aktivitasDepartemenTotal];
     }
 
     /**
@@ -179,6 +354,22 @@ class AdminController extends Controller
         $allDocs = \Illuminate\Support\Facades\Schema::hasTable('dokumen')
             ? \Illuminate\Support\Facades\DB::table('dokumen')->get()->map(fn($r) => (array)$r)->toArray()
             : $this->repository->all('dokumen');
+
+        $deptNilaiCounts = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? \Illuminate\Support\Facades\DB::table('nilai')
+                ->where('level', 'dept_head')
+                ->select('dokumen_id', \Illuminate\Support\Facades\DB::raw('count(*) as c'))
+                ->groupBy('dokumen_id')
+                ->pluck('c', 'dokumen_id')
+                ->toArray()
+            : [];
+        $deptTtdDocIds = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? \Illuminate\Support\Facades\DB::table('tanda_tangan')
+                ->where('level', 'dept_head')
+                ->pluck('dokumen_id')
+                ->flip()
+                ->toArray()
+            : [];
         $docsByNrp = [];
         foreach ($allDocs as $d) {
             $docsByNrp[$d['nrp']] = $d;
@@ -720,6 +911,22 @@ class AdminController extends Controller
         $allDocs = \Illuminate\Support\Facades\Schema::hasTable('dokumen')
             ? \Illuminate\Support\Facades\DB::table('dokumen')->get()->map(fn($r) => (array)$r)->toArray()
             : $this->repository->all('dokumen');
+
+        $deptNilaiCounts = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? \Illuminate\Support\Facades\DB::table('nilai')
+                ->where('level', 'dept_head')
+                ->select('dokumen_id', \Illuminate\Support\Facades\DB::raw('count(*) as c'))
+                ->groupBy('dokumen_id')
+                ->pluck('c', 'dokumen_id')
+                ->toArray()
+            : [];
+        $deptTtdDocIds = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? \Illuminate\Support\Facades\DB::table('tanda_tangan')
+                ->where('level', 'dept_head')
+                ->pluck('dokumen_id')
+                ->flip()
+                ->toArray()
+            : [];
         $docsByNrp = [];
         foreach ($allDocs as $d) {
             if (!empty($d['nrp'])) {
@@ -2789,6 +2996,22 @@ class AdminController extends Controller
         $allDocs = \Illuminate\Support\Facades\Schema::hasTable('dokumen')
             ? \Illuminate\Support\Facades\DB::table('dokumen')->get()->map(fn($r) => (array)$r)->toArray()
             : $this->repository->all('dokumen');
+
+        $deptNilaiCounts = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? \Illuminate\Support\Facades\DB::table('nilai')
+                ->where('level', 'dept_head')
+                ->select('dokumen_id', \Illuminate\Support\Facades\DB::raw('count(*) as c'))
+                ->groupBy('dokumen_id')
+                ->pluck('c', 'dokumen_id')
+                ->toArray()
+            : [];
+        $deptTtdDocIds = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? \Illuminate\Support\Facades\DB::table('tanda_tangan')
+                ->where('level', 'dept_head')
+                ->pluck('dokumen_id')
+                ->flip()
+                ->toArray()
+            : [];
         $docsByNrp = [];
         foreach ($allDocs as $d) {
             if (!empty($d['nrp'])) {

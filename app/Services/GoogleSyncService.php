@@ -1503,8 +1503,43 @@ class GoogleSyncService
         $pending = Cache::get('pending_google_sync_docs', []);
         $pending[$dokumenId] = now()->toDateTimeString();
         Cache::put('pending_google_sync_docs', $pending, 86400);
+        self::recordSyncAuditLog($dokumenId, 'SYNC_SPREADSHEET_FAILED', [
+            'nrp' => (string)($doc->nrp ?? ''),
+            'status' => (string)($doc->status ?? ''),
+            'attempts' => 3,
+            'error' => $lastError ?? 'unknown',
+        ]);
         Log::error("syncDocumentBundle failed after 3 attempts for doc {$dokumenId}: " . ($lastError ?? 'unknown'));
         return ['success' => false, 'error' => $lastError ?? 'unknown'];
+    }
+
+    /**
+     * Catat status kegagalan/retry sinkronisasi ke tabel audit_log tanpa menggagalkan transaksi utama.
+     */
+    protected static function recordSyncAuditLog(int $dokumenId, string $aksi, array $meta): void
+    {
+        try {
+            if (!Schema::hasTable('audit_log')) {
+                return;
+            }
+            $userId = null;
+            try {
+                $userId = Auth::id();
+            } catch (\Throwable $e) {
+            }
+            $now = now()->toDateTimeString();
+            DB::table('audit_log')->insert([
+                'waktu' => $now,
+                'user_id' => $userId,
+                'aksi' => $aksi,
+                'dokumen_id' => $dokumenId,
+                'detail' => json_encode($meta, JSON_UNESCAPED_UNICODE),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning("recordSyncAuditLog skipped for doc {$dokumenId}: " . $e->getMessage());
+        }
     }
 
     /**
@@ -1696,43 +1731,69 @@ class GoogleSyncService
             return ['success' => false, 'message' => 'Gagal menggenerasi berkas PDF dokumen.'];
         }
 
-        try {
-            $response = Http::timeout(30)->withoutVerifying()->post($appscriptUrl, [
-                'action' => 'save_pdf',
-                'pdf_base64' => base64_encode($pdfBinary),
-                'nrp' => (string)($karyawanArr['nrp'] ?? $dokumen->nrp),
-                'nama_lengkap' => (string)($karyawanArr['nama_lengkap'] ?? 'KARYAWAN'),
-                'jabatan' => (string)($karyawanArr['jabatan'] ?? 'OPERATOR'),
-                'golongan' => (string)($karyawanArr['golongan'] ?? ($karyawanArr['kj'] ?? 'KJ')),
-                'division' => $division,
-                'departemen' => $departemen,
-                'seksi' => $seksi,
-                'tahun' => $tahun,
-                'status' => (string)($dokumen->status ?? ''),
-                'stage_folder' => $stageFolder,
-            ]);
+        $pdfPayload = [
+            'action' => 'save_pdf',
+            'pdf_base64' => base64_encode($pdfBinary),
+            'nrp' => (string)($karyawanArr['nrp'] ?? $dokumen->nrp),
+            'nama_lengkap' => (string)($karyawanArr['nama_lengkap'] ?? 'KARYAWAN'),
+            'jabatan' => (string)($karyawanArr['jabatan'] ?? 'OPERATOR'),
+            'golongan' => (string)($karyawanArr['golongan'] ?? ($karyawanArr['kj'] ?? 'KJ')),
+            'division' => $division,
+            'departemen' => $departemen,
+            'seksi' => $seksi,
+            'tahun' => $tahun,
+            'status' => (string)($dokumen->status ?? ''),
+            'stage_folder' => $stageFolder,
+        ];
 
-            if ($response->successful()) {
-                $resData = $response->json();
-                if (!empty($resData['file_id']) || !empty($resData['file_url'])) {
-                    DB::table('dokumen')->where('id', $dokumenId)->update([
-                        'drive_file_id' => $resData['file_id'] ?? null,
-                        'drive_url' => $resData['file_url'] ?? null,
-                        'updated_at' => now()->toDateTimeString(),
-                    ]);
-                    // Otomatis sinkronkan link drive_url ke tab dokumen di Google Spreadsheet
-                    if ($syncDokumenSheet) {
-                        self::syncTable('dokumen');
+        $lastDriveError = null;
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            try {
+                $response = Http::timeout(30)->withoutVerifying()->post($appscriptUrl, $pdfPayload);
+
+                if ($response->successful()) {
+                    $resData = $response->json();
+                    if (!empty($resData['file_id']) || !empty($resData['file_url'])) {
+                        DB::table('dokumen')->where('id', $dokumenId)->update([
+                            'drive_file_id' => $resData['file_id'] ?? null,
+                            'drive_url' => $resData['file_url'] ?? null,
+                            'updated_at' => now()->toDateTimeString(),
+                        ]);
+                        if ($syncDokumenSheet) {
+                            self::syncDocumentBundle($dokumenId, false);
+                        }
                     }
+                    $pendingDrive = Cache::get('pending_google_drive_docs', []);
+                    if (isset($pendingDrive[$dokumenId])) {
+                        unset($pendingDrive[$dokumenId]);
+                        Cache::put('pending_google_drive_docs', $pendingDrive, 86400);
+                    }
+                    return ['success' => true, 'data' => $resData];
                 }
-                return ['success' => true, 'data' => $resData];
-            }
 
-            return ['success' => false, 'status' => $response->status()];
-        } catch (\Throwable $e) {
-            Log::warning("Upload PDF to Google Drive failed: " . $e->getMessage());
-            return ['success' => false, 'error' => $e->getMessage()];
+                $lastDriveError = 'HTTP ' . $response->status();
+            } catch (\Throwable $e) {
+                $lastDriveError = $e->getMessage();
+            }
+            if ($attempt < 2) {
+                usleep(400000);
+            }
         }
+
+        $pendingDrive = Cache::get('pending_google_drive_docs', []);
+        $pendingDrive[$dokumenId] = [
+            'stage_folder' => $stageFolder,
+            'queued_at' => now()->toDateTimeString(),
+        ];
+        Cache::put('pending_google_drive_docs', $pendingDrive, 86400);
+        self::recordSyncAuditLog($dokumenId, 'UPLOAD_DRIVE_FAILED', [
+            'nrp' => (string)($karyawanArr['nrp'] ?? $dokumen->nrp),
+            'status' => (string)($dokumen->status ?? ''),
+            'stage_folder' => $stageFolder,
+            'error' => $lastDriveError ?? 'unknown',
+        ]);
+        Log::warning("Upload PDF to Google Drive failed after 2 attempts for doc {$dokumenId}: " . ($lastDriveError ?? 'unknown'));
+        return ['success' => false, 'error' => $lastDriveError ?? 'unknown'];
     }
 
     /**
