@@ -1308,7 +1308,7 @@ class DashboardController extends Controller
                 return strnatcasecmp((string)($a['nrp'] ?? ''), (string)($b['nrp'] ?? ''));
             });
 
-            $deptTotalDinilai = $deptSectionTotalDinilai;
+            $deptTotalDinilai = $deptCardDinilaiCount;
             $deptWaitingSectionCount = $deptStageCounts['tahap2_section'] ?? ($deptStageCounts['tahap1_section'] ?? 0);
 
             // Target distribution calculation for Dept Head synced strictly with Admin / Superadmin Target Kuota (excludes 07-006)

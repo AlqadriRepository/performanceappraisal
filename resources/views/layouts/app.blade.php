@@ -1221,6 +1221,67 @@
         }
       });
 
+      // Cross-tab auto-update without manual refresh when another tab saves/submits/revises
+      (function() {
+        var path = window.location.pathname.toLowerCase();
+        var isFormPage = /\/penilaian\/(foreman|sechead|sectionhead|depthead|divhead|secretary|admin)\/dokumen\/\d+/.test(path);
+        var isListOrDash = /^\/(dashboard|laporan|penilaian\/riwayat|penilaian\/dept|penilaian\/div|penilaian\/section|penilaian\/secretary|admin\/karyawan|superadmin\/karyawan)/.test(path);
+        var pendingCrossTabReload = false;
+
+        function triggerReloadIfSafe() {
+          if (!isListOrDash || isFormPage) return;
+          if (document.visibilityState === 'visible') {
+            window.location.reload();
+          } else {
+            pendingCrossTabReload = true;
+          }
+        }
+
+        document.addEventListener('visibilitychange', function() {
+          if (document.visibilityState === 'visible' && pendingCrossTabReload && !isFormPage) {
+            pendingCrossTabReload = false;
+            window.location.reload();
+          }
+        });
+
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            var paChan = new BroadcastChannel('pa_updates');
+            paChan.onmessage = function(ev) {
+              if (ev && ev.data && ev.data.type === 'appraisal_updated') {
+                triggerReloadIfSafe();
+              }
+            };
+            window.paNotifyUpdate = function() {
+              try { paChan.postMessage({ type: 'appraisal_updated', ts: Date.now() }); } catch (e) {}
+              try { localStorage.setItem('pa_last_update', String(Date.now())); } catch (e) {}
+            };
+          } else {
+            window.paNotifyUpdate = function() {
+              try { localStorage.setItem('pa_last_update', String(Date.now())); } catch (e) {}
+            };
+          }
+        } catch (err) {}
+
+        window.addEventListener('storage', function(ev) {
+          if (ev.key === 'pa_last_update') {
+            triggerReloadIfSafe();
+          }
+        });
+
+        document.addEventListener('submit', function(ev) {
+          var f = ev.target;
+          if (f && (f.method || '').toUpperCase() === 'POST') {
+            try { sessionStorage.setItem('pa_dirty', '1'); } catch (e) {}
+            if (window.paNotifyUpdate) window.paNotifyUpdate();
+          }
+        });
+
+        @if(session('success'))
+          if (window.paNotifyUpdate) window.paNotifyUpdate();
+        @endif
+      })();
+
       document.addEventListener('click', function(e) {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         var link = e.target.closest('a[href]');

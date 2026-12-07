@@ -10579,7 +10579,9 @@ class PenilaianController extends Controller
                 'kode_form' => $kodeForm,
                 'status' => $status,
                 'is_dinilai' => $isDinilai,
-                'has_score' => $isAdminOrSuperOrHr
+                'has_score' => ($isAdminOrSuperOrHr
+                    || $user->isDepartmentHead() || in_array($userRoleLower, ['dept_head', 'department_head'], true)
+                    || $user->isDivisionHead() || in_array($userRoleLower, ['div_head', 'division_head'], true))
                     ? $isDinilai
                     : (($totalNilaiVal !== null && (float)$totalNilaiVal > 0)
                         || ($grade !== '-' && !empty($grade))

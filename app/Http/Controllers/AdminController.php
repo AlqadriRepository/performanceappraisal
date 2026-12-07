@@ -40,6 +40,14 @@ class AdminController extends Controller
         $allDocs = \Illuminate\Support\Facades\Schema::hasTable('dokumen')
             ? \Illuminate\Support\Facades\DB::table('dokumen')->get()->map(fn($r) => (array)$r)->toArray()
             : $this->repository->all('dokumen');
+        $karyawanByNrp = [];
+        foreach ($allKaryawan as $k) {
+            $nrp = trim((string)($k['nrp'] ?? ''));
+            if ($nrp !== '' && !isset($karyawanByNrp[$nrp])) {
+                $karyawanByNrp[$nrp] = $k;
+            }
+        }
+        $allKaryawan = array_values($karyawanByNrp);
         $totalKaryawan = count($allKaryawan);
 
         $deptSet = [];
@@ -66,29 +74,27 @@ class AdminController extends Controller
         $gradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
 
         foreach ($allDocs as $doc) {
-            $nrp = (string)($doc['nrp'] ?? '');
+            $nrp = trim((string)($doc['nrp'] ?? ''));
             if ($nrp !== '') {
                 $docsByNrp[$nrp] = $doc;
-            }
-            $st = strtolower((string)($doc['status'] ?? ''));
-            $grade = strtoupper((string)($doc['grade_original'] ?? ($doc['docking_final'] ?? '')));
-            if (in_array($st, ['selesai', 'approved', 'disetujui', 'disetujui_hr']) || !empty($doc['total_nilai'])) {
-                $totalDinilai++;
-                if (isset($gradeCounts[$grade])) {
-                    $gradeCounts[$grade]++;
-                }
             }
         }
 
         foreach ($allKaryawan as $k) {
-            $nrp = (string)($k['nrp'] ?? '');
+            $nrp = trim((string)($k['nrp'] ?? ''));
             $div = trim((string)($k['division'] ?? ''));
             $d = trim((string)($k['departemen'] ?? ''));
             $groupKey = $div !== '' && $div !== '-' ? $div : ($d !== '' && $d !== '-' ? $d : 'Lainnya');
 
             if (isset($docsByNrp[$nrp])) {
-                $st = strtolower((string)($docsByNrp[$nrp]['status'] ?? ''));
-                if (in_array($st, ['selesai', 'approved', 'disetujui', 'disetujui_hr']) || !empty($docsByNrp[$nrp]['total_nilai'])) {
+                $doc = $docsByNrp[$nrp];
+                $st = strtolower((string)($doc['status'] ?? ''));
+                $grade = strtoupper((string)($doc['grade_original'] ?? ($doc['docking_final'] ?? '')));
+                if (in_array($st, ['selesai', 'approved', 'disetujui', 'disetujui_hr']) || !empty($doc['total_nilai'])) {
+                    $totalDinilai++;
+                    if (isset($gradeCounts[$grade])) {
+                        $gradeCounts[$grade]++;
+                    }
                     if (isset($divisiGroups[$groupKey])) {
                         $divisiGroups[$groupKey]['dinilai']++;
                     }
