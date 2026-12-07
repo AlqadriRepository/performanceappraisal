@@ -5378,7 +5378,7 @@ class PenilaianController extends Controller
             $gradeOriginalVal = (in_array($signLevel, ['dept_head', 'div_head'], true) && !empty($dokumen['grade_original']) && in_array($dokumen['grade_original'], ['S', 'AS', 'A', 'B+', 'B', 'C', 'K']))
                 ? $dokumen['grade_original']
                 : $grade;
-            $dockingFinalVal = $request->input('docking_final') ?: ($signLevel === 'dept_head' ? $grade : ($dokumen['docking_final'] ?? $grade));
+            $dockingFinalVal = $request->input('docking_final') ?: (in_array($signLevel, ['dept_head', 'div_head'], true) ? $grade : ($dokumen['docking_final'] ?? $grade));
             if (!in_array($dockingFinalVal, ['S', 'AS', 'A', 'B+', 'B', 'C', 'K'])) {
                 $dockingFinalVal = $grade;
             }
@@ -8133,7 +8133,9 @@ class PenilaianController extends Controller
                 continue; // Karyawan KJ 5 ke atas (Form 07-006) dinilai langsung oleh Dept Head
             }
             $isDirectDeptSub = !empty($k['nrp_dept_head']) && strcasecmp($k['nrp_dept_head'], $user->nrp) === 0;
-            if (!$isSelfDoc && !$user->canAccessDepartment($k['departemen'] ?? '') && !$user->isSuperadmin() && !$isDirectDeptSub) {
+            $isDirectDivSub = !empty($k['nrp_div_head']) && self::isSameNrp($k['nrp_div_head'], $user->nrp);
+            $matchesDivScope = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && $k && $user->matchesDivisionHeadScope($k);
+            if (!$isSelfDoc && !$user->canAccessDepartment($k['departemen'] ?? '') && !$user->isSuperadmin() && !$isDirectDeptSub && !$isDirectDivSub && !$matchesDivScope) {
                 continue;
             }
 
@@ -8153,6 +8155,10 @@ class PenilaianController extends Controller
                 } catch (\Throwable $e) {}
                 $savedCount++;
             }
+        }
+
+        if ($savedCount > 0) {
+            $this->invalidateAppraisalCaches();
         }
 
         return redirect()->back()->with('success', "Draft pengesahan ({$savedCount} karyawan) berhasil disimpan.");
@@ -11473,7 +11479,7 @@ class PenilaianController extends Controller
                 ->with('success', 'Data Laporan berhasil disinkronkan langsung dari Google Spreadsheet!');
         } elseif (!$request->ajax() && $request->header('X-Requested-With') !== 'XMLHttpRequest' && !\Illuminate\Support\Facades\Cache::has('google_local_write_pending')) {
             try {
-                \App\Services\GoogleSyncService::syncOperationalTablesFromGoogle(false);
+                \App\Services\GoogleSyncService::syncOperationalIfStale();
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning("Auto-sync on /laporan notice: " . $e->getMessage());
             }

@@ -12,7 +12,7 @@ class SyncGoogleRowCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'google:sync-row {action : upsert, delete, delete_user, sync_all, or upload_pdf} {--nrp= : Employee NRP} {--email= : User Email} {--doc-id= : Document ID for PDF upload} {--tables= : Comma-separated tables to sync}';
+    protected $signature = 'google:sync-row {action : upsert, delete, delete_user, sync_all, sync_bundle, upload_pdf, pull_mirror, or pull_operational} {--nrp= : Employee NRP} {--email= : User Email} {--doc-id= : Document ID for PDF upload or bundle sync} {--tables= : Comma-separated tables to sync}';
 
     /**
      * The console command description.
@@ -31,6 +31,23 @@ class SyncGoogleRowCommand extends Command
         if ($action === 'pull_mirror') {
             $res = GoogleSyncService::syncKaryawanAndUsersFromSpreadsheet(true);
             $this->info('Mirror sync completed: ' . json_encode($res));
+            return Command::SUCCESS;
+        }
+
+        if ($action === 'pull_operational') {
+            $res = GoogleSyncService::syncOperationalTablesFromGoogle(true);
+            $this->info('Operational sync completed: ' . json_encode($res));
+            return Command::SUCCESS;
+        }
+
+        if ($action === 'sync_bundle') {
+            $docId = (int)$this->option('doc-id');
+            if ($docId <= 0) {
+                $this->error('Option --doc-id is required for sync_bundle action.');
+                return Command::FAILURE;
+            }
+            $res = GoogleSyncService::syncDocumentBundle($docId, true);
+            $this->info("Bundle sync for Document ID {$docId}: " . json_encode($res));
             return Command::SUCCESS;
         }
 

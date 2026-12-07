@@ -2174,16 +2174,26 @@ class DashboardController extends Controller
             $accessibleDocs[] = $doc;
         }
 
-        $docIdsWithNilai = DB::table('nilai')->whereNotNull('skor')->where('skor', '>', 0)->pluck('dokumen_id')->unique()->toArray();
-        $docIdsWithTtd = DB::table('tanda_tangan')->whereNotNull('ttd_image')->where('ttd_image', '!=', '')->pluck('dokumen_id')->unique()->toArray();
+        $docIdsWithNilaiSet = [];
+        foreach ($allNilai as $nRow) {
+            if (isset($nRow['skor']) && $nRow['skor'] !== null && (float)$nRow['skor'] > 0 && !empty($nRow['dokumen_id'])) {
+                $docIdsWithNilaiSet[$nRow['dokumen_id']] = true;
+            }
+        }
+        $docIdsWithTtdSet = [];
+        foreach ($allTtd as $tRow) {
+            if (!empty($tRow['ttd_image']) && !empty($tRow['dokumen_id'])) {
+                $docIdsWithTtdSet[$tRow['dokumen_id']] = true;
+            }
+        }
 
-        $isDocEvaluated = function($doc) use ($docIdsWithNilai, $docIdsWithTtd) {
+        $isDocEvaluated = function($doc) use ($docIdsWithNilaiSet, $docIdsWithTtdSet) {
             if (!$doc) return false;
             if (($doc['status'] ?? '') === 'selesai') return true;
             if (!empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) return true;
             if (!empty($doc['docking_final']) || !empty($doc['grade_original'])) return true;
             $docId = $doc['id'] ?? null;
-            if ($docId && (in_array($docId, $docIdsWithNilai) || in_array($docId, $docIdsWithTtd))) return true;
+            if ($docId && (isset($docIdsWithNilaiSet[$docId]) || isset($docIdsWithTtdSet[$docId]))) return true;
             return false;
         };
 

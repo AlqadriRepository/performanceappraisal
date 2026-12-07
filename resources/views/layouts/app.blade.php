@@ -1197,9 +1197,11 @@
           if (labelEl && labelText) labelEl.textContent = labelText;
           backdrop.style.display = 'flex';
         }
-        // Safety auto-hide after 12s so slow/aborted responses never leave an infinite spinner
-        navLoaderSafetyTimer = setTimeout(hideBriefNavLoader, 12000);
+        // Safety auto-hide after 8s so slow/aborted responses never leave an infinite spinner
+        navLoaderSafetyTimer = setTimeout(hideBriefNavLoader, 8000);
       }
+
+      window.addEventListener('pagehide', hideBriefNavLoader);
 
       function hideBriefNavLoader() {
         if (navLoaderSafetyTimer) { clearTimeout(navLoaderSafetyTimer); navLoaderSafetyTimer = null; }

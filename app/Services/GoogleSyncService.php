@@ -1549,6 +1549,22 @@ class GoogleSyncService
     public static function syncDocumentBundleAsync(int $dokumenId, bool $includeDokumenDinilaiRow = true): void
     {
         self::markLocalWritePending(30);
+        if (!self::isServerless()) {
+            try {
+                $artisanPath = base_path('artisan');
+                if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+                    $cmd = "start /B \"\" php \"{$artisanPath}\" google:sync-row sync_bundle --doc-id={$dokumenId} > NUL 2>&1";
+                    @pclose(@popen($cmd, 'r'));
+                } else {
+                    $cmd = "php \"{$artisanPath}\" google:sync-row sync_bundle --doc-id={$dokumenId} > /dev/null 2>&1 &";
+                    @exec($cmd);
+                }
+                return;
+            } catch (\Throwable $e) {
+                Log::warning("Async syncDocumentBundle launch failed for doc {$dokumenId}: " . $e->getMessage());
+            }
+        }
+
         $run = function () use ($dokumenId, $includeDokumenDinilaiRow) {
             try {
                 self::syncDocumentBundle($dokumenId, $includeDokumenDinilaiRow);
@@ -2876,15 +2892,26 @@ class GoogleSyncService
         try {
             if (Schema::hasTable('karyawan') && Schema::hasTable('dokumen')
                 && DB::table('karyawan')->exists() && DB::table('dokumen')->exists()) {
-                Cache::put('last_google_operational_sync', true, 300);
-                // On serverless (ephemeral container SQLite), reconcile in defer() AFTER sending the HTTP response
-                // so GET/refresh is instant (0ms Google blocking) while still syncing container state in background.
-                if (self::isServerless() && function_exists('defer')) {
+                Cache::put('last_google_operational_sync', true, 60);
+                // On non-serverless hosts (including localhost php artisan serve), run in a detached OS process
+                // so a slow/offline Apps Script timeout (25s+) NEVER stalls the next HTTP request (e.g. Laporan -> Dashboard).
+                if (!self::isServerless()) {
+                    $artisanPath = base_path('artisan');
+                    if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+                        $cmd = "start /B \"\" php \"{$artisanPath}\" google:sync-row pull_operational > NUL 2>&1";
+                        @pclose(@popen($cmd, 'r'));
+                    } else {
+                        $cmd = "php \"{$artisanPath}\" google:sync-row pull_operational > /dev/null 2>&1 &";
+                        @exec($cmd);
+                    }
+                    return;
+                }
+                if (function_exists('defer')) {
                     defer(function () {
                         try {
                             self::syncOperationalTablesFromGoogle(true);
                         } catch (\Throwable $e) {
-                            Log::info('Deferred serverless operational sync notice: ' . $e->getMessage());
+                            Log::info('Deferred operational sync notice: ' . $e->getMessage());
                         }
                     });
                 }
@@ -3023,9 +3050,24 @@ class GoogleSyncService
                             $existingLocalDoc = DB::table('dokumen')->where('id', $id)->first();
                             $localTs = ($existingLocalDoc && !empty($existingLocalDoc->updated_at)) ? strtotime((string)$existingLocalDoc->updated_at) : 0;
                             $sheetTs = !empty($payload['updated_at']) ? strtotime((string)$payload['updated_at']) : 0;
-                            if ($existingLocalDoc && $localTs > 0 && $sheetTs > 0 && $localTs > ($sheetTs + 2)) {
-                                $locallyNewerDocIds[$id] = true;
-                                continue;
+                            $stageRank = static function (?string $st): int {
+                                return match (strtolower(trim((string)$st))) {
+                                    'selesai', 'approved', 'disetujui', 'disetujui_hr' => 5,
+                                    'menunggu_div_head' => 4,
+                                    'menunggu_dept_head' => 3,
+                                    'menunggu_section_head' => 2,
+                                    'menunggu_foreman', 'draft' => 1,
+                                    default => 0,
+                                };
+                            };
+                            if ($existingLocalDoc) {
+                                $localRank = $stageRank($existingLocalDoc->status ?? '');
+                                $sheetRank = $stageRank($payload['status'] ?? '');
+                                if (($localTs > 0 && $sheetTs > 0 && $localTs > ($sheetTs + 2))
+                                    || ($localRank > $sheetRank && $sheetTs <= ($localTs + 60))) {
+                                    $locallyNewerDocIds[$id] = true;
+                                    continue;
+                                }
                             }
 
                             DB::table('dokumen')->updateOrInsert(['id' => $id], $payload);
@@ -3230,6 +3272,7 @@ class GoogleSyncService
                 // 7. Sync users (from Google Sheets sheet 'users' into 'app_users')
                 if (!empty($data['users']) && is_array($data['users'])) {
                     DB::transaction(function () use ($data) {
+                        $cachedDefaultHash = null;
                         foreach ($data['users'] as $u) {
                             $nrp = trim((string)($u['nrp'] ?? ''));
                             $email = strtolower(trim((string)($u['email'] ?? '')));
@@ -3253,24 +3296,51 @@ class GoogleSyncService
                             $rawPw = trim((string)($u['password'] ?? ''));
 
                             if ($existing) {
-                                if ($nama !== '') $existing->nama = $nama;
-                                if ($role !== '') $existing->role = $role;
-                                if ($dept !== '') $existing->departemen = $dept;
-                                if ($divisi !== '') $existing->divisi = $divisi;
-                                if ($rawPw !== '') {
+                                $dirty = false;
+                                if ($nama !== '' && $existing->nama !== $nama) {
+                                    $existing->nama = $nama;
+                                    $dirty = true;
+                                }
+                                if ($role !== '' && $existing->role !== $role) {
+                                    $existing->role = $role;
+                                    $dirty = true;
+                                }
+                                if ($dept !== '' && $existing->departemen !== $dept) {
+                                    $existing->departemen = $dept;
+                                    $dirty = true;
+                                }
+                                if ($divisi !== '' && $existing->divisi !== $divisi) {
+                                    $existing->divisi = $divisi;
+                                    $dirty = true;
+                                }
+                                if ($rawPw !== '' && (string)($existing->password ?? '') !== $rawPw) {
                                     $existing->password = $rawPw;
                                     $existing->password_hash = Hash::make($rawPw);
+                                    $dirty = true;
                                 }
-                                $existing->aktif = $aktif;
-                                if (!empty($barcode)) {
+                                if ((int)$existing->aktif !== $aktif) {
+                                    $existing->aktif = $aktif;
+                                    $dirty = true;
+                                }
+                                if (!empty($barcode) && $existing->barcodettd !== $barcode) {
                                     $existing->barcodettd = $barcode;
                                     $existing->ttdbarcode = $barcode;
+                                    $dirty = true;
                                 }
                                 if (empty($existing->password_hash)) {
-                                    $existing->password_hash = Hash::make('password123');
+                                    if ($cachedDefaultHash === null) {
+                                        $cachedDefaultHash = Hash::make('password123');
+                                    }
+                                    $existing->password_hash = $cachedDefaultHash;
+                                    $dirty = true;
                                 }
-                                $existing->save();
+                                if ($dirty) {
+                                    $existing->save();
+                                }
                             } else {
+                                $pwHash = ($rawPw !== '' && $rawPw !== 'password123')
+                                    ? Hash::make($rawPw)
+                                    : ($cachedDefaultHash ??= Hash::make('password123'));
                                 User::create([
                                     'nama' => $nama ?: ('User ' . $nrp),
                                     'email' => $email ?: ($nrp . '@musashi.id'),
@@ -3280,7 +3350,7 @@ class GoogleSyncService
                                     'departemen' => $dept ?: 'ALL',
                                     'aktif' => $aktif,
                                     'password' => $rawPw ?: null,
-                                    'password_hash' => Hash::make($rawPw ?: 'password123'),
+                                    'password_hash' => $pwHash,
                                     'barcodettd' => $barcode,
                                     'ttdbarcode' => $barcode,
                                 ]);
