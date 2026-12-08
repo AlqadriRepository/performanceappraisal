@@ -4553,13 +4553,13 @@ class AdminController extends Controller
         } elseif ($isDhFormDoc || $isSecretaryFormDoc) {
             $levelsToInvalidate = match($primaryTarget) {
                 'foreman', 'secretary', 'section_head', 'dept_head' => ['foreman', 'section_head', 'dept_head', 'div_head', 'division_head'],
-                'div_head' => ['dept_head', 'div_head', 'division_head'],
+                'div_head' => ['div_head', 'division_head'],
             };
         } elseif ($isGol4Up) {
             $levelsToInvalidate = match($primaryTarget) {
                 'foreman', 'section_head' => ['foreman', 'section_head', 'dept_head', 'div_head', 'division_head'],
                 'dept_head' => ['section_head', 'dept_head', 'div_head', 'division_head'],
-                'div_head' => ['dept_head', 'div_head', 'division_head'],
+                'div_head' => ['div_head', 'division_head'],
             };
         } else {
             $levelsToInvalidate = match($primaryTarget) {
@@ -4595,9 +4595,7 @@ class AdminController extends Controller
                     $scoresToWipe[] = 'foreman';
                 }
             } elseif ($primaryTarget === 'div_head') {
-                if ($resetNilai) {
-                    $scoresToWipe[] = 'dept_head';
-                }
+                $scoresToWipe = ['div_head', 'division_head'];
             }
         } elseif ($isGol4Up) {
             if (in_array($primaryTarget, ['foreman', 'section_head'])) {
@@ -4611,9 +4609,7 @@ class AdminController extends Controller
                     $scoresToWipe[] = 'section_head';
                 }
             } elseif ($primaryTarget === 'div_head') {
-                if ($resetNilai) {
-                    $scoresToWipe[] = 'dept_head';
-                }
+                $scoresToWipe = ['div_head', 'division_head'];
             }
         } else {
             if ($primaryTarget === 'foreman') {

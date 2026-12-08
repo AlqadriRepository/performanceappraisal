@@ -5540,14 +5540,20 @@ class PenilaianController extends Controller
 
         $targetLevel = $request->input('target_level');
         if (!$targetLevel) {
-            if ($isGol4UpRevisi) {
+            if ($targetLevel === 'div_head') {
+            $newStatus = 'menunggu_div_head';
+            $levelsToInvalidate = ['div_head', 'division_head'];
+        } elseif ($isGol4UpRevisi) {
                 $targetLevel = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) ? 'dept_head' : 'section_head';
             } else {
                 $targetLevel = $hasForeman ? 'foreman' : 'section_head';
             }
         }
 
-        if ($isGol4UpRevisi) {
+        if ($targetLevel === 'div_head') {
+            $newStatus = 'menunggu_div_head';
+            $levelsToInvalidate = ['div_head', 'division_head'];
+        } elseif ($isGol4UpRevisi) {
             $isKaryawan07006Revisi = ($dokumen['kode_form'] ?? '') === '07-006-KARYAWAN' 
                 || self::isSubordinateForm07006($karyawanRevisi, $dokumen['kode_form'] ?? '');
 
@@ -5580,7 +5586,10 @@ class PenilaianController extends Controller
         $oldTtds = DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->get();
 
         $scoresToWipe = [];
-        if ($isGol4UpRevisi) {
+        if ($targetLevel === 'div_head') {
+            $newStatus = 'menunggu_div_head';
+            $levelsToInvalidate = ['div_head', 'division_head'];
+        } elseif ($isGol4UpRevisi) {
             $scoresToWipe = ($targetLevel === 'dept_head')
                 ? ['dept_head', 'div_head', 'division_head']
                 : ['section_head', 'dept_head', 'div_head', 'division_head'];
